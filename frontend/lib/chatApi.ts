@@ -1,0 +1,75 @@
+const API_URL = process.env["NEXT_PUBLIC_API_URL"] || "";
+
+export interface SSEEvent {
+  type: string;
+  content?: string;
+  thread_id?: string;
+  call_id?: string;
+  tool_name?: string;
+  tool_input?: unknown;
+  error?: string;
+  message?: string;
+}
+
+export async function* streamChat(
+  message: string,
+  threadId: string,
+): AsyncGenerator<SSEEvent> {
+  const response = await fetch(`${API_URL}/api/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, thread_id: threadId }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      if (line.startsWith("data: ")) {
+        try {
+          const data = JSON.parse(line.slice(6));
+          yield data as SSEEvent;
+        } catch {
+          // skip malformed JSON
+        }
+      }
+    }
+  }
+}
+
+export async function fetchThreads(): Promise<
+  Array<{ thread_id: string; title: string | null; created_at: string }>
+> {
+  const res = await fetch(`${API_URL}/api/threads`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function createThread(): Promise<{ thread_id: string }> {
+  const res = await fetch(`${API_URL}/api/threads`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    return { thread_id: crypto.randomUUID() };
+  }
+  return res.json();
+}
+
+export async function deleteThread(threadId: string): Promise<void> {
+  await fetch(`${API_URL}/api/threads/${threadId}`, { method: "DELETE" });
+}
