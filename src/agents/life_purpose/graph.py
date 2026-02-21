@@ -52,3 +52,14 @@ def build_life_purpose_agent(model_config: dict, checkpointer: Any = None) -> An
         kwargs["checkpointer"] = checkpointer
 
     return create_agent(**kwargs)
+
+
+def create_graph() -> Any:
+    """Zero-arg factory for langgraph dev / langgraph.json entry point.
+
+    Reads model config from configs/agents/life_purpose.yaml at call time.
+    """
+    from src.shared.config_loader import load_agent_config
+
+    config = load_agent_config(Path("configs/agents/life_purpose.yaml"))
+    return build_life_purpose_agent(config.model.model_dump())

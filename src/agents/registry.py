@@ -35,6 +35,12 @@ class AgentRegistry:
     def list_agents(self) -> list[str]:
         return list(self._configs.keys())
 
+    def get_config(self, name: str) -> AgentConfig:
+        """Return the config for a registered agent."""
+        if name not in self._configs:
+            raise KeyError(f"Agent '{name}' not found. Available: {list(self._configs)}")
+        return self._configs[name]
+
     def register_graph(self, name: str, graph: Any) -> None:
         """Register a compiled LangGraph graph for an agent."""
         self._graphs[name] = graph
@@ -63,11 +69,16 @@ class AgentRegistry:
                 messages = result.get("messages", [])
                 if not messages:
                     return ""
-                last = messages[-1]
-                content = getattr(last, "content", "")
-                if not content and hasattr(last, "tool_calls") and last.tool_calls:
-                    return f"Agent '{name}' executed tools but returned no text response."
-                return content or str(last)
+                # Scan from the end for the first message with non-empty text content.
+                for msg in reversed(messages):
+                    content = getattr(msg, "content", "")
+                    if isinstance(content, str) and content.strip():
+                        return content
+                    if isinstance(content, list):
+                        texts = [p["text"] for p in content if isinstance(p, dict) and p.get("type") == "text" and p.get("text", "").strip()]
+                        if texts:
+                            return "\n".join(texts)
+                return f"Agent '{name}' executed tools but returned no text response."
             except Exception as exc:
                 logger.error("Agent '%s' failed: %s", name, exc)
                 return f"Error in agent '{name}': {str(exc)}"

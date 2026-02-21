@@ -101,8 +101,8 @@ def create_app() -> FastAPI:
         return [
             {
                 "name": name,
-                "display_name": _registry._configs[name].display_name,
-                "description": _registry._configs[name].description,
+                "display_name": _registry.get_config(name).display_name,
+                "description": _registry.get_config(name).description,
             }
             for name in _registry.list_agents()
         ]

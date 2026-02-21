@@ -71,7 +71,7 @@ def bootstrap_all_agents(
     """
     registered: list[str] = []
     for name in registry.list_agents():
-        config = registry._configs[name]
+        config = registry.get_config(name)
         try:
             bootstrap_agent(config, registry, checkpointer)
             registered.append(name)

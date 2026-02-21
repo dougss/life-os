@@ -1,12 +1,8 @@
 {
-  "_comment": "FASE 3 — Os módulos referenciados em 'graphs' ainda não existem. Serão implementados na Fase 3 (Backend core). Não execute 'langgraph dev' antes de criar os arquivos: src/supervisor/graph.py, src/agents/life_purpose/graph.py, src/agents/health_fitness/graph.py, src/agents/finance/graph.py e src/agents/teaching/graph.py.",
   "dependencies": ["."],
   "graphs": {
-    "supervisor": "./src/supervisor/graph.py:graph",
-    "life_purpose": "./src/agents/life_purpose/graph.py:graph",
-    "health_fitness": "./src/agents/health_fitness/graph.py:graph",
-    "finance": "./src/agents/finance/graph.py:graph",
-    "teaching": "./src/agents/teaching/graph.py:graph"
+    "life_purpose": "./src/agents/life_purpose/graph.py:create_graph"
   },
-  "env": ".env"
+  "env": ".env",
+  "_note": "Only life_purpose is implemented. health_fitness, finance, teaching pending Phase 6. supervisor requires registry bootstrap — use FastAPI (/api/chat) instead of langgraph dev for the full multi-agent system."
 }
