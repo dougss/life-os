@@ -160,6 +160,18 @@ def create_app() -> FastAPI:
     # Chat — SSE streaming
     # ---------------------------------------------------------------------------
 
+    def _extract_text(content: Any) -> str:
+        """Extract text from LLM chunk content (str or list[dict])."""
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            return "".join(
+                p.get("text", "")
+                for p in content
+                if isinstance(p, dict) and p.get("type") == "text"
+            )
+        return ""
+
     async def _stream_supervisor_response(
         message: str, thread_id: str
     ) -> AsyncGenerator[str, None]:
@@ -177,8 +189,10 @@ def create_app() -> FastAPI:
 
                 if kind == "on_chat_model_stream":
                     chunk = event["data"]["chunk"]
-                    content = chunk.content if hasattr(chunk, "content") else ""
-                    if isinstance(content, str) and content:
+                    content = _extract_text(
+                        chunk.content if hasattr(chunk, "content") else ""
+                    )
+                    if content:
                         full_content += content
                         yield (
                             f"event: message_chunk\n"
@@ -203,6 +217,7 @@ def create_app() -> FastAPI:
                     yield f"event: tool_result\ndata: {json.dumps(payload)}\n\n"
 
         except Exception as exc:
+            logger.exception("Stream error for thread %s", thread_id)
             payload = {"type": "error", "error": "agent_error", "message": str(exc)}
             yield f"event: error\ndata: {json.dumps(payload)}\n\n"
 

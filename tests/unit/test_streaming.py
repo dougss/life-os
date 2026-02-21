@@ -80,6 +80,21 @@ async def _astream_complete(*args, **kwargs):
     yield {"event": "on_chat_model_stream", "data": {"chunk": chunk}, "name": "ChatModel", "run_id": "r1"}
 
 
+async def _astream_list_content(*args, **kwargs):
+    """Supervisor que retorna content como list[dict] (formato Anthropic)."""
+    chunk1 = MagicMock()
+    chunk1.content = [{"type": "text", "text": "Olá! ", "index": 0}]
+    yield {"event": "on_chat_model_stream", "data": {"chunk": chunk1}, "name": "ChatAnthropic", "run_id": "r1"}
+
+    chunk2 = MagicMock()
+    chunk2.content = []
+    yield {"event": "on_chat_model_stream", "data": {"chunk": chunk2}, "name": "ChatAnthropic", "run_id": "r1"}
+
+    chunk3 = MagicMock()
+    chunk3.content = [{"type": "text", "text": "Tudo bem?", "index": 0}]
+    yield {"event": "on_chat_model_stream", "data": {"chunk": chunk3}, "name": "ChatAnthropic", "run_id": "r1"}
+
+
 async def _astream_error(*args, **kwargs):
     """Supervisor que levanta exceção."""
     raise RuntimeError("Timeout ao conectar com o banco")
@@ -235,6 +250,28 @@ def test_stream_emits_error_on_exception(client):
     error_events = [e for e in events if e["event"] == "error"]
     assert error_events, "Esperava evento SSE 'error'"
     assert "Timeout" in error_events[0]["data"]["message"]
+
+
+def test_stream_handles_anthropic_list_content(client):
+    """Anthropic retorna content como list[dict] — deve extrair texto corretamente."""
+    mock_supervisor = MagicMock()
+    mock_supervisor.astream_events = _astream_list_content
+
+    with patch("src.api.main._supervisor", mock_supervisor):
+        resp = client.post(
+            "/api/chat/stream",
+            json={"message": "oi", "thread_id": "t1"},
+        )
+
+    events = parse_sse(resp.text)
+    chunks = [e for e in events if e["event"] == "message_chunk"]
+    assert len(chunks) == 2, f"Esperava 2 chunks (lista vazia ignorada), recebeu {len(chunks)}"
+    assert chunks[0]["data"]["content"] == "Olá! "
+    assert chunks[1]["data"]["content"] == "Tudo bem?"
+
+    complete = [e for e in events if e["event"] == "message_complete"]
+    assert complete, "Deve emitir message_complete"
+    assert complete[0]["data"]["content"] == "Olá! Tudo bem?"
 
 
 def test_stream_returns_503_without_supervisor(client):

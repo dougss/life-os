@@ -60,12 +60,23 @@ export async function* streamChat(
   }
 }
 
-export async function fetchThreads(): Promise<
-  Array<{ thread_id: string; title: string | null; created_at: string }>
-> {
+export interface Thread {
+  thread_id: string;
+  title: string | null;
+  created_at: string;
+}
+
+export async function fetchThreads(): Promise<Thread[]> {
   const res = await fetch(`${API_URL}/api/threads`);
   if (!res.ok) return [];
-  return res.json();
+  const body = await res.json();
+  // API returns { data: [...], total, limit, offset }
+  const threads = Array.isArray(body) ? body : (body.data ?? []);
+  return threads.map((t: Record<string, unknown>) => ({
+    thread_id: (t.thread_id ?? t.id ?? "") as string,
+    title: (t.title ?? null) as string | null,
+    created_at: (t.created_at ?? "") as string,
+  }));
 }
 
 export async function createThread(): Promise<{ thread_id: string }> {
