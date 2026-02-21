@@ -33,6 +33,7 @@ MIGRATIONS=(
   "003:${MIGRATIONS_DIR}/003_health_fitness_tables.sql"
   "004:${MIGRATIONS_DIR}/004_finance_tables.sql"
   "005:${MIGRATIONS_DIR}/005_teaching_tables.sql"
+  "006:${MIGRATIONS_DIR}/006_seed_data.sql"
 )
 
 # -----------------------------------------------------------------------------
