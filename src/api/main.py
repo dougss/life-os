@@ -1,22 +1,28 @@
 """FastAPI application — Life OS backend."""
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-
 from pydantic import BaseModel as _BaseModel
 
+from src.agents.bootstrap import bootstrap_all_agents
 from src.agents.registry import AgentRegistry
 from src.shared.database import close_pool, init_pool
+from src.shared.memory import get_checkpointer
 from src.shared.settings import get_settings
+from src.supervisor.graph import build_supervisor
+
+logger = logging.getLogger(__name__)
 
 
 class ChatRequest(_BaseModel):
     message: str
     thread_id: str = "default"
+
 
 # Module-level singletons populated at startup
 _registry: AgentRegistry | None = None
@@ -42,15 +48,22 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     await init_pool(settings.DATABASE_URI)
 
+    # 1. Build registry (discover configs)
     _registry = _build_registry()
 
-    # Supervisor is optional at startup — agents registered lazily in Phase 4+
-    try:
-        from src.supervisor.graph import build_supervisor
+    # 2. Get checkpointer (InMemorySaver in test/dev, PostgresSaver in production)
+    checkpointer = get_checkpointer(
+        settings.DATABASE_URI if settings.APP_ENV == "production" else None
+    )
+    if hasattr(checkpointer, "setup"):
+        checkpointer.setup()
 
-        _supervisor = build_supervisor(_registry, SUPERVISOR_CONFIG)
-    except Exception:
-        _supervisor = None
+    # 3. Bootstrap all agents (resolve tools, build graphs, register)
+    registered = bootstrap_all_agents(_registry, checkpointer=None)
+    logger.info("Bootstrapped agents: %s", registered)
+
+    # 4. Build supervisor WITH checkpointer for session persistence
+    _supervisor = build_supervisor(_registry, SUPERVISOR_CONFIG, checkpointer=checkpointer)
 
     yield
 
@@ -58,7 +71,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Life OS", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Life OS", version="0.4.0", lifespan=lifespan)
 
     # ---------------------------------------------------------------------------
     # Health
