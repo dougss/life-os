@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Life OS — Docker Compose (Fase 2: Infra stateful)
 #
 # Serviços incluídos neste arquivo:

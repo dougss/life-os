@@ -75,7 +75,7 @@ log_ok "PostgreSQL disponível."
 log "Criando extensões (pgvector, uuid-ossp)..."
 
 psql_cmd <<'SQL'
-CREATE EXTENSION IF NOT EXISTS pgvector;
+CREATE EXTENSION IF NOT EXISTS vector;       -- pgvector: nome correto da extensão
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 SQL
 
