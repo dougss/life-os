@@ -51,6 +51,9 @@ dev = [
 testpaths     = ["tests"]
 asyncio_mode  = "auto"
 timeout       = 30
+markers       = [
+    "integration: marks tests as integration tests (require real DB — run with make test-int)",
+]
 
 # =============================================================================
 # ruff
