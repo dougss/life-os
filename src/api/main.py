@@ -1,12 +1,14 @@
 """FastAPI application — Life OS backend."""
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncGenerator
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel as _BaseModel
 
 from src.agents.bootstrap import bootstrap_all_agents
@@ -108,7 +110,7 @@ def create_app() -> FastAPI:
         ]
 
     # ---------------------------------------------------------------------------
-    # Chat
+    # Chat — blocking JSON
     # ---------------------------------------------------------------------------
 
     @app.post("/api/chat")
@@ -134,6 +136,78 @@ def create_app() -> FastAPI:
                     reply = "\n".join(text_parts)
                     break
         return {"reply": reply, "thread_id": request.thread_id}
+
+    # ---------------------------------------------------------------------------
+    # Chat — SSE streaming
+    # ---------------------------------------------------------------------------
+
+    async def _stream_supervisor_response(
+        message: str, thread_id: str
+    ) -> AsyncGenerator[str, None]:
+        """Yield SSE events from supervisor.astream_events()."""
+        supervisor = _get_supervisor()
+        full_content = ""
+
+        try:
+            async for event in supervisor.astream_events(
+                {"messages": [{"role": "user", "content": message}]},
+                config={"configurable": {"thread_id": thread_id}},
+                version="v2",
+            ):
+                kind = event["event"]
+
+                if kind == "on_chat_model_stream":
+                    chunk = event["data"]["chunk"]
+                    content = chunk.content if hasattr(chunk, "content") else ""
+                    if isinstance(content, str) and content:
+                        full_content += content
+                        yield (
+                            f"event: message_chunk\n"
+                            f"data: {json.dumps({'type': 'message_chunk', 'content': content, 'thread_id': thread_id})}\n\n"
+                        )
+
+                elif kind == "on_tool_start":
+                    payload = {
+                        "type": "tool_call",
+                        "call_id": event.get("run_id", ""),
+                        "tool_name": event["name"],
+                        "tool_input": event["data"].get("input", {}),
+                    }
+                    yield f"event: tool_call\ndata: {json.dumps(payload)}\n\n"
+
+                elif kind == "on_tool_end":
+                    payload = {
+                        "type": "tool_result",
+                        "call_id": event.get("run_id", ""),
+                        "content": str(event["data"].get("output", "")),
+                    }
+                    yield f"event: tool_result\ndata: {json.dumps(payload)}\n\n"
+
+        except Exception as exc:
+            payload = {"type": "error", "error": "agent_error", "message": str(exc)}
+            yield f"event: error\ndata: {json.dumps(payload)}\n\n"
+
+        if full_content:
+            payload = {"type": "message_complete", "content": full_content, "thread_id": thread_id}
+            yield f"event: message_complete\ndata: {json.dumps(payload)}\n\n"
+
+        yield f"event: done\ndata: {json.dumps({'type': 'done'})}\n\n"
+
+    @app.post("/api/chat/stream")
+    async def chat_stream(request: ChatRequest):
+        supervisor = _get_supervisor()
+        if supervisor is None:
+            raise HTTPException(status_code=503, detail="Supervisor not ready")
+
+        return StreamingResponse(
+            _stream_supervisor_response(request.message, request.thread_id),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Thread-ID": request.thread_id,
+            },
+        )
 
     return app
 
