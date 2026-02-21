@@ -525,13 +525,13 @@ paths:
           description: Filtrar por status da meta
           schema:
             type: string
-            enum: [active, completed, abandoned, on_hold]
+            enum: [active, completed, paused, abandoned]
         - name: goal_type
           in: query
           description: Filtrar por tipo de meta
           schema:
             type: string
-            enum: [long_term, short_term, habit, project]
+            enum: [short_term, medium_term, long_term]
         - name: life_area_id
           in: query
           description: Filtrar por área de vida (UUID)
@@ -609,7 +609,7 @@ paths:
           description: Filtrar por tipo de treino
           schema:
             type: string
-            enum: [strength, cardio, flexibility, hiit, sport]
+            enum: [strength, cardio, flexibility, mixed]
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
@@ -1361,10 +1361,10 @@ components:
           example: "Conseguir conduzir reuniões e apresentações em inglês com confiança."
         goal_type:
           type: string
-          enum: [long_term, short_term, habit, project]
+          enum: [short_term, medium_term, long_term]
         status:
           type: string
-          enum: [active, completed, abandoned, on_hold]
+          enum: [active, completed, paused, abandoned]
         progress_pct:
           type: integer
           minimum: 0
@@ -1412,7 +1412,7 @@ components:
           format: uuid
         workout_type:
           type: string
-          enum: [strength, cardio, flexibility, hiit, sport]
+          enum: [strength, cardio, flexibility, mixed]
         name:
           type: ['string', 'null']
           description: Nome descritivo do treino

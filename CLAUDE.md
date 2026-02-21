@@ -25,6 +25,7 @@ O sistema roda em Docker (PostgreSQL + Redis + Backend + Frontend) em um Mac Min
 1. **Supervisor com agentes-como-ferramentas** — O supervisor é um agente LangGraph que usa `create_react_agent`. Cada agente especializado é wrappado como `@tool` do supervisor. NÃO usar `langgraph-supervisor` package (menos controle de contexto).
 
 2. **Provider-agnostic via `init_chat_model`** — NUNCA importar `ChatAnthropic` ou `ChatOpenAI` diretamente. Sempre usar:
+
    ```python
    from langchain.chat_models import init_chat_model
    model = init_chat_model("anthropic:claude-sonnet-4-20250514")
@@ -175,6 +176,7 @@ life-os/
 ## 🔧 Stack Técnica
 
 ### Backend
+
 - **Python 3.12+**
 - **LangGraph >= 0.4** — Orquestração de agentes como grafos
 - **LangChain >= 0.3** — Abstrações de LLM, tools, embeddings
@@ -184,6 +186,7 @@ life-os/
 - **pytest** — TDD obrigatório
 
 ### Frontend
+
 - **Next.js 15** (App Router, TypeScript)
 - **assistant-ui** — Runtime de chat com integração nativa LangGraph
 - **shadcn/ui** — Componentes UI
@@ -192,6 +195,7 @@ life-os/
 - **TanStack Query** — Server state (REST APIs)
 
 ### Infra
+
 - **Docker Compose** — Orquestração local
 - **Ollama** — Modelos locais (roda NATIVO no host, não no Docker)
 
@@ -207,11 +211,11 @@ life-os/
 
 ### Pirâmide de testes
 
-| Nível | O que | Como | Quando |
-|-------|-------|------|--------|
-| **Unit** | Tools, reducers, factories, validators | Mock do LLM, funções puras | Todo commit |
-| **Component** | Fluxo de grafo individual, routing | `MemorySaver`, dados fake | Todo PR |
-| **Integration** | Multi-agente, supervisor routing | LLM real (gated) | Diário |
+| Nível           | O que                                  | Como                       | Quando      |
+| --------------- | -------------------------------------- | -------------------------- | ----------- |
+| **Unit**        | Tools, reducers, factories, validators | Mock do LLM, funções puras | Todo commit |
+| **Component**   | Fluxo de grafo individual, routing     | `MemorySaver`, dados fake  | Todo PR     |
+| **Integration** | Multi-agente, supervisor routing       | LLM real (gated)           | Diário      |
 
 ### Padrões de teste LangGraph
 
@@ -274,7 +278,7 @@ def create_agent_from_config(config_path: str) -> CompiledGraph:
 @tool
 def log_workout(exercise: str, sets: int, reps: int, weight_kg: float) -> str:
     """Registrar um exercício do treino atual.
-    
+
     Args:
         exercise: Nome do exercício (ex: 'Supino reto')
         sets: Número de séries
@@ -332,6 +336,7 @@ tools:
 ### Tabelas do LangGraph (NÃO MODIFICAR)
 
 Criadas por `checkpointer.setup()`:
+
 - `checkpoints` — Estado serializado por thread
 - `checkpoint_blobs` — Channel values comprimidos
 - `checkpoint_writes` — Writes pendentes
@@ -394,8 +399,8 @@ langgraph dev
 ## 📋 Fases do Projeto
 
 - [x] **Fase 0** — Planejamento e arquitetura (documento de arquitetura)
-- [ ] **Fase 1** — Documentação (ADRs, C4, specs, schema SQL, CLAUDE.md) ← ESTAMOS AQUI
-- [ ] **Fase 2** — Infra (Docker Compose, migrations, health checks)
+- [x] **Fase 1** — Documentação (ADRs, C4, specs, schema SQL, CLAUDE.md)
+- [ ] **Fase 2** — Infra (Docker Compose, migrations, health checks) ← ESTAMOS AQUI
 - [ ] **Fase 3** — Backend core (model factory, registry, supervisor, memory, API, tests)
 - [ ] **Fase 4** — Primeiro agente completo (Life Purpose) com TDD
 - [ ] **Fase 5** — Frontend (Next.js + assistant-ui + streaming)
