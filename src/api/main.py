@@ -90,12 +90,12 @@ def create_app() -> FastAPI:
     # ---------------------------------------------------------------------------
 
     @app.post("/api/chat")
-    def chat(request: ChatRequest):
+    async def chat(request: ChatRequest):
         supervisor = _get_supervisor()
         if supervisor is None:
             raise HTTPException(status_code=503, detail="Supervisor not ready")
 
-        result = supervisor.invoke(
+        result = await supervisor.ainvoke(
             {"messages": [{"role": "user", "content": request.message}]},
             config={"configurable": {"thread_id": request.thread_id}},
         )

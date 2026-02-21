@@ -56,9 +56,9 @@ def test_chat_missing_body(client):
 
 def test_chat_returns_response(client, mock_registry):
     mock_graph = MagicMock()
-    mock_graph.invoke.return_value = {
+    mock_graph.ainvoke = AsyncMock(return_value={
         "messages": [MagicMock(content="Olá! Como posso ajudar?")]
-    }
+    })
 
     with patch("src.api.main._supervisor", mock_graph):
         resp = client.post(

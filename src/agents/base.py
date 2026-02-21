@@ -6,10 +6,7 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 
-try:
-    from langchain.agents import create_agent
-except ImportError:
-    from langgraph.prebuilt import create_react_agent as create_agent  # type: ignore[no-redef]
+from langchain.agents import create_agent
 
 
 def create_agent_from_config(
@@ -32,7 +29,7 @@ def create_agent_from_config(
     kwargs: dict[str, Any] = {
         "model": model,
         "tools": tools,
-        "prompt": system_prompt,
+        "system_prompt": system_prompt,
     }
     if checkpointer is not None:
         kwargs["checkpointer"] = checkpointer

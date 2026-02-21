@@ -4,10 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-try:
-    from langchain.agents import create_agent as _create_agent
-except ImportError:
-    from langgraph.prebuilt import create_react_agent as _create_agent  # type: ignore[no-redef]
+from langchain.agents import create_agent as _create_agent
 
 from src.agents.registry import AgentRegistry
 from src.shared.config_loader import load_supervisor_config
@@ -38,7 +35,7 @@ def build_supervisor(
     kwargs: dict[str, Any] = {
         "model": model,
         "tools": tools,
-        "prompt": system_prompt,
+        "system_prompt": system_prompt,
     }
     if checkpointer is not None:
         kwargs["checkpointer"] = checkpointer
