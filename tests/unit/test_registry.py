@@ -97,3 +97,81 @@ def test_registry_unknown_agent_raises(configs_dir):
 
     with pytest.raises(KeyError):
         registry.make_tool("nonexistent")
+
+
+# ---------------------------------------------------------------------------
+# thread_id propagation and error handling
+# ---------------------------------------------------------------------------
+
+def test_make_tool_passes_config_to_graph(configs_dir):
+    from src.agents.registry import AgentRegistry
+
+    registry = AgentRegistry(configs_dir=configs_dir / "configs" / "agents")
+    registry.discover()
+
+    mock_graph = MagicMock()
+    mock_graph.invoke.return_value = {"messages": [MagicMock(content="ok")]}
+    registry.register_graph("alpha", mock_graph)
+
+    tool = registry.make_tool("alpha")
+    tool.invoke({"query": "test"}, config={"configurable": {"thread_id": "t1"}})
+
+    call_kwargs = mock_graph.invoke.call_args
+    passed_config = call_kwargs.kwargs.get("config") or call_kwargs.args[1]
+    assert passed_config["configurable"]["thread_id"] == "t1:alpha"
+
+
+def test_make_tool_handles_graph_error(configs_dir):
+    from src.agents.registry import AgentRegistry
+
+    registry = AgentRegistry(configs_dir=configs_dir / "configs" / "agents")
+    registry.discover()
+
+    mock_graph = MagicMock()
+    mock_graph.invoke.side_effect = RuntimeError("connection refused")
+    registry.register_graph("alpha", mock_graph)
+
+    tool = registry.make_tool("alpha")
+    result = tool.invoke({"query": "test"})
+
+    assert isinstance(result, str)
+    assert "alpha" in result
+    assert "connection refused" in result
+
+
+def test_make_tool_handles_empty_messages(configs_dir):
+    from src.agents.registry import AgentRegistry
+
+    registry = AgentRegistry(configs_dir=configs_dir / "configs" / "agents")
+    registry.discover()
+
+    mock_graph = MagicMock()
+    mock_graph.invoke.return_value = {"messages": []}
+    registry.register_graph("alpha", mock_graph)
+
+    tool = registry.make_tool("alpha")
+    result = tool.invoke({"query": "test"})
+
+    assert isinstance(result, str)  # must not raise
+
+
+def test_make_tool_handles_tool_calls_only_response(configs_dir):
+    from src.agents.registry import AgentRegistry
+
+    registry = AgentRegistry(configs_dir=configs_dir / "configs" / "agents")
+    registry.discover()
+
+    # AIMessage with tool_calls but empty content
+    ai_message = MagicMock()
+    ai_message.content = ""
+    ai_message.tool_calls = [{"name": "some_tool", "args": {}}]
+
+    mock_graph = MagicMock()
+    mock_graph.invoke.return_value = {"messages": [ai_message]}
+    registry.register_graph("alpha", mock_graph)
+
+    tool = registry.make_tool("alpha")
+    result = tool.invoke({"query": "test"})
+
+    assert isinstance(result, str)
+    assert result  # must not be empty string

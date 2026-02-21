@@ -1,13 +1,17 @@
 """AgentRegistry — discovers agent configs and wraps graphs as LangChain tools."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
 from src.shared.config_loader import AgentConfig, load_agent_config
+
+logger = logging.getLogger(__name__)
 
 
 class _AgentQuery(BaseModel):
@@ -40,22 +44,36 @@ class AgentRegistry:
         if name not in self._configs:
             raise KeyError(f"Agent '{name}' not found. Available: {list(self._configs)}")
 
-        config = self._configs[name]
+        agent_config = self._configs[name]
         graph = self._graphs.get(name)
 
-        def _invoke(query: str) -> str:
+        def _invoke(query: str, config: RunnableConfig) -> str:
+            """Delegate a user query to this specialized agent."""
             if graph is None:
                 return f"Agent '{name}' is not implemented yet."
-            result = graph.invoke({"messages": [{"role": "user", "content": query}]})
-            messages = result.get("messages", [])
-            if messages:
+
+            parent_thread = config.get("configurable", {}).get("thread_id", "default")
+            sub_thread = f"{parent_thread}:{name}"
+
+            try:
+                result = graph.invoke(
+                    {"messages": [{"role": "user", "content": query}]},
+                    config={"configurable": {"thread_id": sub_thread}},
+                )
+                messages = result.get("messages", [])
+                if not messages:
+                    return ""
                 last = messages[-1]
-                return last.content if hasattr(last, "content") else str(last)
-            return ""
+                content = getattr(last, "content", "")
+                if not content and hasattr(last, "tool_calls") and last.tool_calls:
+                    return f"Agent '{name}' executed tools but returned no text response."
+                return content or str(last)
+            except Exception as exc:
+                logger.error("Agent '%s' failed: %s", name, exc)
+                return f"Error in agent '{name}': {str(exc)}"
 
         return StructuredTool.from_function(
             func=_invoke,
             name=name,
-            description=config.description or f"Delegate to the {config.display_name or name} agent.",
-            args_schema=_AgentQuery,
+            description=agent_config.description or f"Delegate to the {agent_config.display_name or name} agent.",
         )
