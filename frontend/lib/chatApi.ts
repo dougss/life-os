@@ -1,5 +1,15 @@
 const API_URL = process.env["NEXT_PUBLIC_API_URL"] || "";
 
+export interface ChatMessage {
+  role: "user" | "assistant" | "tool";
+  content: string;
+  toolCalls?: Array<{
+    callId: string;
+    toolName: string;
+    toolInput: unknown;
+  }>;
+}
+
 export interface SSEEvent {
   type: string;
   content?: string;
