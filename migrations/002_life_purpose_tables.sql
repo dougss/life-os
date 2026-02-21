@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS milestones (
     target_date    DATE,
     completed_at   TIMESTAMPTZ,
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT milestones_goal_id_fkey
         FOREIGN KEY (goal_id) REFERENCES goals (id) ON DELETE CASCADE,
@@ -134,9 +135,14 @@ CREATE TABLE IF NOT EXISTS milestones (
 
 CREATE INDEX IF NOT EXISTS idx_milestones_goal_id ON milestones (goal_id, is_completed);
 
+CREATE OR REPLACE TRIGGER trg_milestones_updated_at
+    BEFORE UPDATE ON milestones
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
 COMMENT ON TABLE  milestones                IS 'Marcos de progresso de uma meta — etapas verificáveis e com data.';
 COMMENT ON COLUMN milestones.is_completed   IS 'TRUE somente após confirmação explícita do usuário na conversa.';
 COMMENT ON COLUMN milestones.is_active      IS 'FALSE arquiva o marco sem deletar — soft delete consistente com demais tabelas.';
+COMMENT ON COLUMN milestones.updated_at     IS 'Atualizado automaticamente via trigger ao editar título, data, status ou is_active.';
 COMMENT ON COLUMN milestones.completed_at   IS 'Timestamp de conclusão — obrigatório quando is_completed = TRUE (enforçado por CHECK).';
 
 -- =============================================================================

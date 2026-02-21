@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS study_sessions (
     notes           TEXT,
     started_at      TIMESTAMPTZ  NOT NULL,
     completed_at    TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT study_sessions_user_id_fkey
