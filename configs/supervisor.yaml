@@ -3,7 +3,7 @@ display_name: "Life OS"
 description: "Agente central que recebe todas as mensagens e roteia para o especialista correto."
 
 model:
-  name: "claude-sonnet-4-20250514"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.2
 

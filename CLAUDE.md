@@ -7,7 +7,7 @@
 
 ## 🎯 Visão Geral do Projeto
 
-**Life OS** é um sistema pessoal de agentes de IA construído com LangGraph + LangChain (Python) no backend e Next.js + assistant-ui no frontend. O sistema usa o **padrão supervisor com agentes-como-ferramentas** para orquestrar 4 agentes especializados:
+**Life OS** é um sistema pessoal de agentes de IA construído com LangChain 1.x / LangGraph 1.x (Python) no backend e Next.js + assistant-ui no frontend. O sistema usa o **padrão supervisor com agentes-como-ferramentas** para orquestrar 4 agentes especializados:
 
 1. **Life Purpose** — Coach de propósito de vida, metas de longo prazo, planejamento de futuro
 2. **Health & Fitness** — Treinos, dieta, peso, composição corporal
@@ -22,13 +22,13 @@ O sistema roda em Docker (PostgreSQL + Redis + Backend + Frontend) em um Mac Min
 
 ### Padrões obrigatórios
 
-1. **Supervisor com agentes-como-ferramentas** — O supervisor é um agente LangGraph que usa `create_react_agent`. Cada agente especializado é wrappado como `@tool` do supervisor. NÃO usar `langgraph-supervisor` package (menos controle de contexto).
+1. **Supervisor com agentes-como-ferramentas** — O supervisor é um agente que usa `create_agent` (de `langchain.agents`). Cada agente especializado é wrappado como `@tool` do supervisor. NÃO usar `langgraph-supervisor` package (menos controle de contexto).
 
 2. **Provider-agnostic via `init_chat_model`** — NUNCA importar `ChatAnthropic` ou `ChatOpenAI` diretamente. Sempre usar:
 
    ```python
    from langchain.chat_models import init_chat_model
-   model = init_chat_model("anthropic:claude-sonnet-4-20250514")
+   model = init_chat_model("anthropic:claude-sonnet-4-5-20250929")
    ```
 
 3. **Configuração via YAML** — Cada agente tem um arquivo `configs/agents/<slug>.yaml` que define model, provider, temperature, tools, e prompt_file. Adicionar novo agente = criar diretório + YAML + prompt. ZERO mudança no código existente.
@@ -38,6 +38,8 @@ O sistema roda em Docker (PostgreSQL + Redis + Backend + Frontend) em um Mac Min
 5. **System prompts como Markdown** — Prompts ficam em `prompts/<agent_slug>.md`, nunca hardcoded no Python.
 
 6. **Embeddings separados dos dados** — Tabela `embeddings` separada com `source_table`, `source_id`, `embedding_model`. Dados raw nunca dependem de embeddings.
+
+7. **Middleware para cross-cutting concerns** — Usar o sistema de middleware do LangChain 1.x para HITL (`HumanInTheLoopMiddleware`), error handling (`@wrap_tool_call`), e summarization. NÃO reimplementar esses patterns manualmente.
 
 ### Anti-patterns (NUNCA fazer)
 
@@ -50,6 +52,8 @@ O sistema roda em Docker (PostgreSQL + Redis + Backend + Frontend) em um Mac Min
 - ❌ Importar `ChatAnthropic`/`ChatOpenAI` diretamente (usar `init_chat_model`)
 - ❌ Envolver `interrupt()` em try/except
 - ❌ Usar `langgraph-supervisor` package (usar agents-as-tools pattern)
+- ❌ Importar de `langgraph.prebuilt` (deprecated — usar `langchain.agents`)
+- ❌ Usar `create_react_agent` (deprecated — usar `create_agent`)
 
 ---
 
@@ -178,8 +182,8 @@ life-os/
 ### Backend
 
 - **Python 3.12+**
-- **LangGraph >= 0.4** — Orquestração de agentes como grafos
-- **LangChain >= 0.3** — Abstrações de LLM, tools, embeddings
+- **LangChain >= 1.0** — Framework de agentes com create_agent, middleware, tools (inclui LangGraph 1.x como dependência)
+- **LangGraph >= 1.0** — Runtime de grafos (incluído via langchain; imports de checkpoint ainda via `langgraph.*`)
 - **FastAPI** — API HTTP (se necessário além do LangGraph Server)
 - **PostgreSQL 16 + pgvector** — Banco unificado (dados + embeddings + checkpoints)
 - **Redis 7** — Streaming/pub-sub do LangGraph
@@ -225,11 +229,12 @@ def test_track_goal_creates_goal():
     result = track_goal.invoke({"title": "Aprender inglês", "deadline": "2025-12-31"})
     assert "criada" in result.lower()
 
-# Component test — grafo com MemorySaver
+# Component test — agente com InMemorySaver
 def test_life_purpose_agent_responds():
-    agent = create_life_purpose_agent()
-    app = agent.compile(checkpointer=MemorySaver())
-    result = app.invoke(
+    from langchain.agents import create_agent
+    from langgraph.checkpoint.memory import InMemorySaver
+    agent = create_agent(model, tools=life_purpose_tools, checkpointer=InMemorySaver())
+    result = agent.invoke(
         {"messages": [{"role": "user", "content": "Quais são minhas metas?"}]},
         config={"configurable": {"thread_id": "test-1"}}
     )
@@ -316,7 +321,7 @@ CREATE TABLE goals (
 name: "life_purpose"
 display_name: "Coach de Propósito de Vida"
 model:
-  name: "claude-sonnet-4-20250514"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.3
 prompt_file: "prompts/life_purpose.md"
@@ -400,8 +405,8 @@ langgraph dev
 
 - [x] **Fase 0** — Planejamento e arquitetura (documento de arquitetura)
 - [x] **Fase 1** — Documentação (ADRs, C4, specs, schema SQL, CLAUDE.md)
-- [ ] **Fase 2** — Infra (Docker Compose, migrations, health checks) ← ESTAMOS AQUI
-- [ ] **Fase 3** — Backend core (model factory, registry, supervisor, memory, API, tests)
+- [x] **Fase 2** — Infra (Docker Compose, migrations, health checks) ✅ v0.2.0
+- [ ] **Fase 3** — Backend core (model factory, registry, supervisor, memory, API, tests) ← ESTAMOS AQUI
 - [ ] **Fase 4** — Primeiro agente completo (Life Purpose) com TDD
 - [ ] **Fase 5** — Frontend (Next.js + assistant-ui + streaming)
 - [ ] **Fase 6** — Demais agentes (Health, Finance, Teaching)

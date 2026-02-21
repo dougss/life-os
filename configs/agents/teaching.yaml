@@ -6,7 +6,7 @@ description: >
   praticar inglês, acompanhar progresso e mastery por disciplina.
 
 model:
-  name: "claude-sonnet-4-20250514"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.5
 

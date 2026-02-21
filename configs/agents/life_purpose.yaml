@@ -6,7 +6,7 @@ description: >
   obter panorama de progresso por área de vida.
 
 model:
-  name: "claude-sonnet-4-20250514"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.3
 

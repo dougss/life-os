@@ -4,13 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "life-os"
-version = "0.2.0"
+version = "0.3.0"
 description = "Personal multi-agent AI system"
 requires-python = ">=3.12"
 dependencies = [
-    # LangGraph / LangChain — orquestração de agentes
-    "langgraph>=0.4",
-    "langchain>=0.3",
+    # LangChain 1.x — inclui LangGraph 1.x como dependência
+    "langchain>=1.0",
     "langchain-anthropic>=0.3",
     "langchain-openai>=0.3",
     "langgraph-checkpoint-postgres>=2.0",

@@ -2,6 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-02-21
+- **Updated**: 2026-02-21 — Migrado para LangChain 1.0: `create_agent` (de `langchain.agents`) substitui `create_react_agent` (de `langgraph.prebuilt`, deprecated). Agents-as-tools é agora o padrão oficial do LangChain.
 
 ---
 
@@ -23,14 +24,14 @@ O LangGraph oferece múltiplas abordagens para orquestração multi-agente. A es
 
 ## Decision
 
-Usaremos o padrão **supervisor com agentes-como-ferramentas**, implementado manualmente via `create_react_agent` do LangGraph. Cada agente especializado é compilado como um grafo independente e exposto ao supervisor como uma `@tool` do LangChain.
+Usaremos o padrão **supervisor com agentes-como-ferramentas**, implementado manualmente via `create_agent` do LangChain (`langchain.agents`). Cada agente especializado é compilado como um grafo independente e exposto ao supervisor como uma `@tool` do LangChain.
 
 O supervisor é um agente ReAct que recebe a mensagem do usuário, decide qual tool (agente) invocar, e retorna a resposta final. Nenhum pacote de orquestração de alto nível é usado.
 
 ```python
 # src/supervisor/graph.py
 from langchain_core.tools import tool
-from langgraph.prebuilt import create_react_agent
+from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 from pathlib import Path
 import yaml
@@ -68,15 +69,15 @@ def teaching_agent(query: str) -> str:
     gramática e sessões de estudo."""
     ...
 
-# Supervisor é um create_react_agent com as tools dos sub-agentes
+# Supervisor é um create_agent com as tools dos sub-agentes
 config = yaml.safe_load(Path("configs/supervisor.yaml").read_text())
 system_prompt = Path("prompts/supervisor.md").read_text()
 model = init_chat_model(config["model"]["name"], model_provider=config["model"]["provider"])
 
-supervisor = create_react_agent(
+supervisor = create_agent(
     model=model,
     tools=[life_purpose_agent, health_fitness_agent, finance_agent, teaching_agent],
-    prompt=system_prompt,
+    system_prompt=system_prompt,
 )
 ```
 
@@ -123,8 +124,8 @@ def transfer_to_health_agent() -> Command:
     return Command(goto="health_fitness_agent")
 
 # Cada agente pode chamar transfer_to_* para delegar
-life_purpose = create_react_agent(model, tools=[transfer_to_health, transfer_to_finance, ...])
-health = create_react_agent(model, tools=[transfer_to_life_purpose, transfer_to_finance, ...])
+life_purpose = create_agent(model, tools=[transfer_to_health, transfer_to_finance, ...])
+health = create_agent(model, tools=[transfer_to_life_purpose, transfer_to_finance, ...])
 ```
 
 **Razão para rejeição**: O swarm pattern distribui a lógica de roteamento entre todos os agentes. Isso cria:
@@ -157,7 +158,7 @@ result = pipeline.invoke({"message": user_input})
 - **Rigidez de fluxo**: adicionar um novo agente exige modificar o pipeline — viola o requisito de extensibilidade zero-código
 - **Sem ReAct**: o supervisor não pode raciocinar sobre quando chamar múltiplos agentes em sequência para uma mesma query
 
-O padrão ReAct do `create_react_agent` unifica classificação de intenção e execução do agente em um único LLM call, reduzindo latência e mantendo flexibilidade.
+O padrão ReAct do `create_agent` unifica classificação de intenção e execução do agente em um único LLM call, reduzindo latência e mantendo flexibilidade.
 
 ---
 

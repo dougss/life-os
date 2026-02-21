@@ -2,6 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-02-21
+- **Updated**: 2026-02-21 — Model identifiers atualizados para incluir data de release (formato: `claude-<family>-<date>`). `init_chat_model` permanece em `langchain.chat_models` sem mudança de path.
 
 ---
 
@@ -57,7 +58,7 @@ Cada agente declara seu próprio modelo no YAML. Providers diferentes convivem s
 # configs/supervisor.yaml — modelo de alta capacidade para roteamento
 name: "supervisor"
 model:
-  name: "claude-opus-4-5"
+  name: "claude-opus-4-5-20251101"
   provider: "anthropic"
   temperature: 0.1 # baixo: decisões de roteamento devem ser consistentes
 ```
@@ -66,7 +67,7 @@ model:
 # configs/agents/life_purpose.yaml — Claude Sonnet para coaching
 name: "life_purpose"
 model:
-  name: "claude-sonnet-4-5"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.4 # médio: respostas reflexivas mas não determinísticas
 ```
@@ -75,7 +76,7 @@ model:
 # configs/agents/health_fitness.yaml — Claude Sonnet para dados estruturados
 name: "health_fitness"
 model:
-  name: "claude-sonnet-4-5"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.2 # baixo: precisão no registro de métricas
 ```
@@ -84,7 +85,7 @@ model:
 # configs/agents/finance.yaml — Claude Sonnet para análise financeira
 name: "finance"
 model:
-  name: "claude-sonnet-4-5"
+  name: "claude-sonnet-4-5-20250929"
   provider: "anthropic"
   temperature: 0.1 # baixo: cálculos e dados financeiros exigem consistência
 ```
@@ -111,7 +112,7 @@ def build(config: dict) -> CompiledGraph:
     model = get_model(config["model"])    # retorna BaseChatModel — não sabe o provider
     system_prompt = Path(config["prompt_file"]).read_text()
     tools = [track_goal, list_goals, add_reflection]
-    return create_react_agent(model, tools=tools, prompt=system_prompt)
+    return create_agent(model, tools=tools, prompt=system_prompt)
 ```
 
 ```python
@@ -122,7 +123,7 @@ def build(config: dict) -> CompiledGraph:
     model = get_model(config["model"])    # retorna Llama3 via Ollama — código não mudou
     system_prompt = Path(config["prompt_file"]).read_text()
     tools = [add_vocabulary, get_due_reviews, log_review_response]
-    return create_react_agent(model, tools=tools, prompt=system_prompt)
+    return create_agent(model, tools=tools, prompt=system_prompt)
 ```
 
 ### Uso em testes — substituição trivial
@@ -167,7 +168,7 @@ from langchain_anthropic import ChatAnthropic
 
 def build(config: dict) -> CompiledGraph:
     model = ChatAnthropic(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-4-5-20250929",
         temperature=0.3
     )
     ...
@@ -212,7 +213,7 @@ from langchain_openai import ChatOpenAI
 
 # LiteLLM normaliza qualquer provider para a interface OpenAI
 model = ChatOpenAI(
-    model="anthropic/claude-sonnet-4-5",   # prefixo de provider no nome do modelo
+    model="anthropic/claude-sonnet-4-5-20250929",   # prefixo de provider no nome do modelo
     base_url="http://localhost:4000",       # servidor LiteLLM local
     api_key="sk-litellm-key"
 )
@@ -226,7 +227,7 @@ model = ChatOpenAI(
 
 ### Positivas
 
-- **Troca de provider zero-código**: mudar de `anthropic:claude-sonnet-4-5` para `openai:gpt-4o` em um agente é editar duas linhas no YAML e reiniciar o servidor — nenhum Python é tocado
+- **Troca de provider zero-código**: mudar de `anthropic:claude-sonnet-4-5-20250929` para `openai:gpt-4o` em um agente é editar duas linhas no YAML e reiniciar o servidor — nenhum Python é tocado
 - **Providers heterogêneos por agente**: o supervisor usa Claude Opus para roteamento preciso enquanto o agente Teaching usa Llama3 local para privacidade e custo zero — ambos com o mesmo código de `build()`
 - **Testes desacoplados do provider**: substituir por `FakeListChatModel` ou por um modelo de baixo custo em testes não exige patch ou mock de classes concretas
 - **Suporte automático a novos providers**: quando o LangChain adiciona suporte a um novo provider (ex: Gemini, Mistral), o Life OS herda o suporte sem nenhuma mudança de código
