@@ -1,0 +1,12 @@
+{
+  "_comment": "FASE 3 — Os módulos referenciados em 'graphs' ainda não existem. Serão implementados na Fase 3 (Backend core). Não execute 'langgraph dev' antes de criar os arquivos: src/supervisor/graph.py, src/agents/life_purpose/graph.py, src/agents/health_fitness/graph.py, src/agents/finance/graph.py e src/agents/teaching/graph.py.",
+  "dependencies": ["."],
+  "graphs": {
+    "supervisor": "./src/supervisor/graph.py:graph",
+    "life_purpose": "./src/agents/life_purpose/graph.py:graph",
+    "health_fitness": "./src/agents/health_fitness/graph.py:graph",
+    "finance": "./src/agents/finance/graph.py:graph",
+    "teaching": "./src/agents/teaching/graph.py:graph"
+  },
+  "env": ".env"
+}
