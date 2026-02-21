@@ -1,11 +1,6 @@
-import { Assistant } from "./assistant";
-
-export const dynamic = "force-dynamic";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return (
-    <main className="h-dvh">
-      <Assistant />
-    </main>
-  );
+  const threadId = crypto.randomUUID();
+  redirect(`/chat/${threadId}`);
 }
