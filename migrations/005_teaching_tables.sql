@@ -163,6 +163,7 @@ CREATE TABLE vocabulary (
     last_reviewed_at  TIMESTAMPTZ,
 
     created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
 
     CONSTRAINT vocabulary_subject_id_fkey
         FOREIGN KEY (subject_id) REFERENCES subjects (id) ON DELETE CASCADE,
@@ -175,6 +176,10 @@ CREATE TABLE vocabulary (
     CONSTRAINT vocabulary_repetitions_check
         CHECK (repetitions >= 0)
 );
+
+CREATE TRIGGER trg_vocabulary_updated_at
+    BEFORE UPDATE ON vocabulary
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- Index principal para o agente buscar cards prontos para revisão
 CREATE INDEX idx_vocabulary_subject_review ON vocabulary (subject_id, next_review_at ASC);
@@ -259,7 +264,7 @@ CREATE TABLE review_responses (
     CONSTRAINT review_responses_session_id_fkey
         FOREIGN KEY (session_id) REFERENCES study_sessions (id) ON DELETE CASCADE,
     CONSTRAINT review_responses_vocabulary_id_fkey
-        FOREIGN KEY (vocabulary_id) REFERENCES vocabulary (id) ON DELETE SET NULL,
+        FOREIGN KEY (vocabulary_id) REFERENCES vocabulary (id) ON DELETE RESTRICT,
     CONSTRAINT review_responses_topic_id_fkey
         FOREIGN KEY (topic_id) REFERENCES learning_topics (id) ON DELETE SET NULL,
     CONSTRAINT review_responses_quality_rating_check

@@ -63,13 +63,14 @@ CREATE TABLE budget_categories (
     category_type  VARCHAR(16)    NOT NULL,
     is_active      BOOLEAN        NOT NULL DEFAULT TRUE,
     created_at     TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
 
     CONSTRAINT budget_categories_user_id_fkey
         FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT budget_categories_parent_id_fkey
         FOREIGN KEY (parent_id) REFERENCES budget_categories (id),
     CONSTRAINT budget_categories_user_name_key
-        UNIQUE (user_id, parent_id, name),
+        UNIQUE NULLS NOT DISTINCT (user_id, parent_id, name),
     CONSTRAINT budget_categories_category_type_check
         CHECK (category_type IN ('income', 'expense', 'investment')),
     CONSTRAINT budget_categories_monthly_limit_check
@@ -78,6 +79,10 @@ CREATE TABLE budget_categories (
 
 CREATE INDEX idx_budget_categories_user_id   ON budget_categories (user_id, is_active);
 CREATE INDEX idx_budget_categories_parent_id ON budget_categories (parent_id) WHERE parent_id IS NOT NULL;
+
+CREATE TRIGGER trg_budget_categories_updated_at
+    BEFORE UPDATE ON budget_categories
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMENT ON TABLE  budget_categories                IS 'Categorias de orçamento com hierarquia via parent_id.';
 COMMENT ON COLUMN budget_categories.parent_id      IS 'NULL = categoria raiz. Preenchido = subcategoria (ex: Moradia → Aluguel).';
@@ -101,7 +106,7 @@ CREATE TABLE transactions (
     description      VARCHAR(256),
     date             DATE           NOT NULL,
     is_recurring     BOOLEAN        NOT NULL DEFAULT FALSE,
-    recurrence_rule  VARCHAR(64),
+    recurrence_rule  VARCHAR(256),
     metadata         JSONB          NOT NULL DEFAULT '{}',
     created_at       TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
 

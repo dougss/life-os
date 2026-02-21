@@ -32,7 +32,7 @@ COMMENT ON COLUMN exercises.muscle_group IS 'Grupo muscular principal: chest, ba
 COMMENT ON COLUMN exercises.equipment    IS 'Equipamento necessário: barbell, dumbbell, machine, cable, bodyweight, NULL = livre.';
 COMMENT ON COLUMN exercises.is_compound  IS 'TRUE para movimentos multi-articulares (Supino, Agachamento, Levantamento Terra).';
 
--- Seed: exercícios mais comuns
+-- Seed: exercícios mais comuns (idempotente — seguro re-executar)
 INSERT INTO exercises (name, muscle_group, equipment, is_compound) VALUES
     ('Supino Reto',           'chest',     'barbell',    TRUE),
     ('Supino Inclinado',      'chest',     'barbell',    TRUE),
@@ -53,7 +53,8 @@ INSERT INTO exercises (name, muscle_group, equipment, is_compound) VALUES
     ('Abdominal Crunch',      'core',      'bodyweight', FALSE),
     ('Corrida',               'cardio',    NULL,         TRUE),
     ('Bicicleta Ergométrica', 'cardio',    'machine',    FALSE),
-    ('Pular Corda',           'cardio',    NULL,         FALSE);
+    ('Pular Corda',           'cardio',    NULL,         FALSE)
+ON CONFLICT (name) DO NOTHING;
 
 -- =============================================================================
 -- workouts
@@ -246,6 +247,10 @@ CREATE TABLE diet_plans (
 );
 
 CREATE INDEX idx_diet_plans_user_active ON diet_plans (user_id, is_active);
+
+-- Garante no banco que apenas um plano pode estar ativo por usuário
+CREATE UNIQUE INDEX idx_diet_plans_one_active_per_user
+    ON diet_plans (user_id) WHERE is_active = TRUE;
 
 CREATE TRIGGER trg_diet_plans_updated_at
     BEFORE UPDATE ON diet_plans

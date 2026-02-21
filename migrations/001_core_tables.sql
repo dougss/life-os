@@ -170,7 +170,9 @@ CREATE TABLE memories (
     CONSTRAINT memories_agent_id_fkey
         FOREIGN KEY (agent_id) REFERENCES agents (id),
     CONSTRAINT memories_memory_type_check
-        CHECK (memory_type IN ('fact', 'preference', 'goal', 'reflection', 'context'))
+        CHECK (memory_type IN ('fact', 'preference', 'goal', 'reflection', 'context')),
+    CONSTRAINT memories_importance_check
+        CHECK (importance >= 0 AND importance <= 2.0)
 );
 
 CREATE INDEX idx_memories_user_id      ON memories (user_id, is_active);

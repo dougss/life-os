@@ -21,6 +21,7 @@ CREATE TABLE life_areas (
     importance_rank  INTEGER      NOT NULL DEFAULT 5,
     is_active        BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT life_areas_user_id_fkey
         FOREIGN KEY (user_id) REFERENCES users (id),
@@ -31,6 +32,10 @@ CREATE TABLE life_areas (
 );
 
 CREATE INDEX idx_life_areas_user_id ON life_areas (user_id, is_active);
+
+CREATE TRIGGER trg_life_areas_updated_at
+    BEFORE UPDATE ON life_areas
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMENT ON TABLE  life_areas                  IS 'Áreas de vida do usuário para categorizar metas (Carreira, Saúde, Finanças...).';
 COMMENT ON COLUMN life_areas.importance_rank  IS 'Prioridade da área na vida do usuário: 1 (baixa) – 10 (crítica). Usado pelo agente para contextualizar.';
