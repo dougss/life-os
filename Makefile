@@ -18,7 +18,8 @@ COMPOSE      := docker compose -f $(COMPOSE_FILE) --env-file .env
 .PHONY: help \
         up down restart logs logs-db ps \
         db-migrate db-shell db-reset \
-        test test-unit test-int \
+        install-dev test test-unit test-int \
+        run lint format \
         setup clean status health
 
 # =============================================================================
@@ -88,16 +89,31 @@ db-reset: ## ⚠️  Apaga e recria o banco + re-executa migrations (DESTRUTIVO)
 	DATABASE_URI="postgresql://$${POSTGRES_USER:-life_os}:$${POSTGRES_PASSWORD}@localhost:$${POSTGRES_PORT:-5432}/$${POSTGRES_DB:-life_os}" \
 	bash docker/scripts/run-migrations.sh
 
+##@ Python / Backend
+
+install-dev: ## Instala dependências de desenvolvimento (cria/atualiza .venv)
+	uv sync --extra dev
+
+run: ## Sobe o backend FastAPI em modo desenvolvimento (reload automático)
+	uv run uvicorn src.api.main:app --reload --port 8000
+
+lint: ## Roda ruff (lint apenas, sem corrigir)
+	uv run ruff check src/ tests/
+
+format: ## Roda ruff format + ruff check --fix (auto-corrige)
+	uv run ruff format src/ tests/
+	uv run ruff check --fix src/ tests/
+
 ##@ Testes
 
-test: ## Roda todos os testes (placeholder — Fase 3)
-	pytest tests/ -v
+test: ## Roda todos os testes unitários
+	uv run pytest tests/unit/ -v
 
 test-unit: ## Roda testes unitários
-	pytest tests/unit/ -v
+	uv run pytest tests/unit/ -v
 
-test-int: ## Roda testes de integração
-	pytest tests/integration/ -v
+test-int: ## Roda testes de integração (requer infra ativa)
+	uv run pytest tests/integration/ -v --timeout=60
 
 ##@ Utilidades
 
