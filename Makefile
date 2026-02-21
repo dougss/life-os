@@ -19,7 +19,7 @@ COMPOSE      := docker compose -f $(COMPOSE_FILE) --env-file .env
         up down restart logs logs-db ps \
         db-migrate db-shell db-reset \
         test test-unit test-int \
-        setup clean status
+        setup clean status health
 
 # =============================================================================
 # Help — gerado automaticamente a partir dos comentários ##
@@ -100,6 +100,9 @@ test-int: ## Roda testes de integração
 	pytest tests/integration/ -v
 
 ##@ Utilidades
+
+health: ## Verifica estado de toda a infraestrutura (Docker, PG, Redis, seed)
+	@bash docker/scripts/health-check.sh
 
 setup: ## First-time: sobe infra e executa migrations
 	$(MAKE) up
