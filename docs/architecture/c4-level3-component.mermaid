@@ -1,0 +1,98 @@
+graph TD
+    %% C4 Level 3 — Component: Backend (Life OS)
+    %% Detalha os componentes internos do container Backend.
+    %% Nível 3 responde: "Como o Backend é estruturado internamente?"
+
+    %% ── Atores externos ao Backend ───────────────────────────────────────
+    Frontend["🌐 Frontend<br/>──────────<br/>[Container: Next.js 15]"]
+    Postgres[("🗄️ PostgreSQL 16<br/>──────────<br/>[Container]")]
+    LLMProviders["☁️ LLM Providers<br/>──────────<br/>Anthropic / OpenAI / Ollama"]
+
+    %% ── Backend ──────────────────────────────────────────────────────────
+    subgraph BACKEND["⚙️  Backend — Python 3.12"]
+
+        subgraph API_LAYER["API Layer"]
+            FastAPI["🔌 FastAPI<br/>──────────<br/>[Component]<br/><br/>Endpoints REST + SSE.<br/>Recebe requests HTTP do frontend.<br/>Roteia para o Supervisor Graph.<br/><br/>Porta: 8000"]
+        end
+
+        subgraph ORCHESTRATION["Orchestration Layer"]
+            Supervisor["🧠 Supervisor Graph<br/>──────────<br/>[Component: LangGraph ReAct]<br/><br/>Agente principal do sistema.<br/>Decide qual agente acionar<br/>com base na mensagem do usuário.<br/>Agentes são @tools do supervisor."]
+
+            Registry["📋 Agent Registry<br/>──────────<br/>[Component]<br/><br/>Autodiscovery via<br/>configs/agents/*.yaml.<br/>Valida e carrega agentes<br/>na inicialização do servidor."]
+
+            ModelFactory["⚙️ Model Factory<br/>──────────<br/>[Component]<br/><br/>Wrapper de init_chat_model().<br/>Provider-agnostic: lê YAML<br/>e instancia o modelo correto<br/>(Anthropic, OpenAI ou Ollama)."]
+        end
+
+        subgraph MEMORY_LAYER["Memory Layer"]
+            Memory["💾 Memory Layer<br/>──────────<br/>[Component: LangGraph]<br/><br/>PostgresSaver: persiste<br/>checkpoints por thread_id.<br/>PostgresStore: memórias<br/>cross-thread do usuário."]
+        end
+
+        subgraph AGENT_GRAPHS["Agent Graphs"]
+            LifePurpose["🎯 Life Purpose Agent<br/>──────────<br/>[Component: LangGraph ReAct]<br/><br/>Coach de propósito de vida,<br/>metas de longo prazo<br/>e reflexões pessoais."]
+
+            Health["💪 Health & Fitness Agent<br/>──────────<br/>[Component: LangGraph ReAct]<br/><br/>Treinos, dieta,<br/>peso e composição corporal."]
+
+            Finance["💰 Finance Agent<br/>──────────<br/>[Component: LangGraph ReAct]<br/><br/>Investimentos, orçamento<br/>e liberdade financeira."]
+
+            Teaching["📚 Teaching Agent<br/>──────────<br/>[Component: LangGraph ReAct]<br/><br/>Professor de inglês<br/>e outras disciplinas.<br/>Revisão espaçada (SM-2)."]
+        end
+
+        subgraph TOOL_LAYER["Tool Layer"]
+            LifeTools["🔧 Life Purpose Tools<br/>──────────<br/>track_goal / list_goals<br/>add_milestone / add_reflection"]
+
+            HealthTools["🔧 Health Tools<br/>──────────<br/>log_workout / log_meal<br/>log_measurement"]
+
+            FinanceTools["🔧 Finance Tools<br/>──────────<br/>log_transaction / get_balance<br/>add_investment / snapshot_net_worth"]
+
+            TeachingTools["🔧 Teaching Tools<br/>──────────<br/>add_vocabulary / start_session<br/>record_response / get_due_reviews"]
+        end
+
+    end
+
+    %% ── Relações ─────────────────────────────────────────────────────────
+
+    Frontend      -->|"Mensagem do usuário [HTTP SSE]"| FastAPI
+    FastAPI       -->|"Mensagem do usuário"| Supervisor
+
+    Supervisor    -->|"Qual agente usar?"| Registry
+    Registry      -->|"Cria modelo configurável"| ModelFactory
+    ModelFactory  -->|"LLM calls [HTTPS / HTTP local]"| LLMProviders
+
+    Supervisor    -->|"Salva / recupera estado"| Memory
+    Memory        -->|"Checkpoints + memórias [TCP :5432]"| Postgres
+
+    Supervisor    -->|"Delega via @tool"| LifePurpose
+    Supervisor    -->|"Delega via @tool"| Health
+    Supervisor    -->|"Delega via @tool"| Finance
+    Supervisor    -->|"Delega via @tool"| Teaching
+
+    LifePurpose   -->|"Executa ferramentas"| LifeTools
+    Health        -->|"Executa ferramentas"| HealthTools
+    Finance       -->|"Executa ferramentas"| FinanceTools
+    Teaching      -->|"Executa ferramentas"| TeachingTools
+
+    LifeTools     -->|"CRUD dados de domínio [TCP :5432]"| Postgres
+    HealthTools   -->|"CRUD dados de domínio [TCP :5432]"| Postgres
+    FinanceTools  -->|"CRUD dados de domínio [TCP :5432]"| Postgres
+    TeachingTools -->|"CRUD dados de domínio [TCP :5432]"| Postgres
+
+    %% ── Estilos ───────────────────────────────────────────────────────────
+    classDef external   fill:#999,color:#fff,stroke:#6b6b6b
+    classDef database   fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef component  fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef agent      fill:#0d5aa7,color:#fff,stroke:#0b4884
+    classDef tool       fill:#4a86c8,color:#fff,stroke:#2a5898
+
+    class Frontend,LLMProviders external
+    class Postgres database
+    class FastAPI,Supervisor,Registry,ModelFactory,Memory component
+    class LifePurpose,Health,Finance,Teaching agent
+    class LifeTools,HealthTools,FinanceTools,TeachingTools tool
+
+    %% Estilo dos subgraphs
+    style BACKEND       fill:#dde8f5,stroke:#1168bd,stroke-width:2px,color:#333
+    style API_LAYER     fill:#c8daf0,stroke:#1168bd,stroke-width:1px,color:#333
+    style ORCHESTRATION fill:#c8daf0,stroke:#1168bd,stroke-width:1px,color:#333
+    style MEMORY_LAYER  fill:#c8daf0,stroke:#1168bd,stroke-width:1px,color:#333
+    style AGENT_GRAPHS  fill:#c8daf0,stroke:#1168bd,stroke-width:1px,color:#333
+    style TOOL_LAYER    fill:#c8daf0,stroke:#1168bd,stroke-width:1px,color:#333

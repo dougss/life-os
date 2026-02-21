@@ -1,0 +1,38 @@
+graph TD
+    %% C4 Level 1 — System Context: Life OS
+    %% Mostra o sistema Life OS no centro, o usuário que interage com ele,
+    %% e os sistemas externos de LLM dos quais ele depende.
+    %% Nível 1 responde: "O que é o sistema e quem/o que interage com ele?"
+
+    %% ── Pessoa ──────────────────────────────────────────────────────────
+    User(["👤 Usuário<br/>──────────<br/>Douglas<br/>Usuário único do<br/>sistema pessoal"])
+
+    %% ── Sistema principal ───────────────────────────────────────────────
+    LifeOS["🧠 Life OS<br/>──────────<br/>[Sistema]<br/><br/>Orquestrador multi-agentes pessoal.<br/>Coach de propósito, saúde, finanças<br/>e professor de inglês via chat."]
+
+    %% ── Sistemas externos ───────────────────────────────────────────────
+    Anthropic["☁️ Anthropic API<br/>──────────<br/>[Sistema Externo]<br/><br/>Modelos Claude Sonnet e Opus.<br/>Usado pelo supervisor e agentes<br/>principais via HTTPS REST."]
+
+    OpenAI["☁️ OpenAI API<br/>──────────<br/>[Sistema Externo]<br/><br/>Modelos GPT-4o e variantes.<br/>Alternativa provider-agnostic<br/>via init_chat_model()."]
+
+    Ollama["🖥️ Ollama<br/>──────────<br/>[Sistema Externo — Local]<br/><br/>Modelos open-source (Llama3, Qwen)<br/>rodando nativamente no host macOS.<br/>Sem custo por token, sem internet."]
+
+    %% ── Relações ────────────────────────────────────────────────────────
+    User -->|"Usa via browser (chat, histórico, metas)"| LifeOS
+
+    LifeOS -->|"Prompts + respostas [HTTPS REST]"| Anthropic
+
+    LifeOS -->|"Prompts + respostas [HTTPS REST]"| OpenAI
+
+    LifeOS -->|"Prompts + respostas [HTTP local :11434]"| Ollama
+
+    %% ── Estilos ─────────────────────────────────────────────────────────
+    classDef person        fill:#08427b,color:#fff,stroke:#052e56
+    classDef system        fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef external      fill:#999,color:#fff,stroke:#6b6b6b
+    classDef externalLocal fill:#6b6b6b,color:#fff,stroke:#4a4a4a
+
+    class User person
+    class LifeOS system
+    class Anthropic,OpenAI external
+    class Ollama externalLocal

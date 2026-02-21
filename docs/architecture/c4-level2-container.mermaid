@@ -1,0 +1,69 @@
+graph TD
+    %% C4 Level 2 — Container: Life OS
+    %% Mostra os containers (processos/serviços) que compõem o sistema Life OS,
+    %% como eles se comunicam entre si e com sistemas externos.
+    %% Nível 2 responde: "Como o sistema é dividido em serviços e como eles se conectam?"
+    %% Para detalhes de componentes internos do Backend, ver c4-level3.
+    %%
+    %% Nota de infraestrutura:
+    %%   - Containers dentro do bloco "Docker Compose" rodam em containers gerenciados
+    %%   - Ollama roda NATIVO no host macOS (fora do Docker) — necessário para acesso
+    %%     ao Metal/GPU do Apple Silicon (M4). Ver ADR-004.
+
+    %% ── Ator externo ─────────────────────────────────────────────────────
+    User(["👤 Usuário<br/>Browser"])
+
+    %% ── APIs externas ─────────────────────────────────────────────────────
+    Anthropic["☁️ Anthropic API<br/>[Sistema Externo]"]
+    OpenAI["☁️ OpenAI API<br/>[Sistema Externo]"]
+
+    %% ── Ollama — nativo no host ───────────────────────────────────────────
+    subgraph HOST["🖥️  Host macOS — Mac Mini M4 (nativo, fora do Docker)"]
+        Ollama["🦙 Ollama<br/>──────────<br/>[Processo Nativo]<br/><br/>Inferência de modelos locais<br/>Llama3, Qwen via Metal/GPU.<br/><br/>Porta: 11434"]
+    end
+
+    %% ── Stack Docker Compose ──────────────────────────────────────────────
+    subgraph DOCKER["🐳  Docker Compose"]
+
+        Frontend["🌐 Frontend<br/>──────────<br/>[Container: Next.js 15]<br/><br/>Interface de chat com streaming.<br/>assistant-ui + shadcn/ui<br/>+ Tailwind CSS v4.<br/><br/>Porta: 3000"]
+
+        Backend["⚙️ Backend<br/>──────────<br/>[Container: Python 3.12]<br/><br/>Supervisor LangGraph + 4 agentes.<br/>FastAPI para endpoints REST/SSE.<br/>AsyncPostgresSaver para checkpoints.<br/><br/>Porta: 8000"]
+
+        Postgres[("🗄️ PostgreSQL 16<br/>──────────<br/>[Container: pgvector/pgvector]<br/><br/>Dados de domínio, checkpoints<br/>do LangGraph, embeddings vetoriais<br/>e histórico de conversas.<br/><br/>Porta: 5432")]
+
+        Redis[("⚡ Redis 7<br/>──────────<br/>[Container]<br/><br/>Pub/sub para streaming de<br/>eventos do LangGraph entre<br/>processos assíncronos.<br/><br/>Porta: 6379")]
+
+    end
+
+    %% ── Relações ─────────────────────────────────────────────────────────
+
+    User -->|"HTTPS (browser)"| Frontend
+
+    Frontend -->|"REST + SSE streaming [HTTP :8000]"| Backend
+
+    Backend -->|"SQL + pgvector queries asyncpg [TCP :5432]"| Postgres
+
+    Backend -->|"Pub/sub eventos do grafo [TCP :6379]"| Redis
+
+    Backend -->|"HTTP host.docker.internal:11434 (modelos locais)"| Ollama
+
+    Backend -->|"Prompts + respostas [HTTPS REST]"| Anthropic
+
+    Backend -->|"Prompts + respostas [HTTPS REST]"| OpenAI
+
+    %% ── Estilos ───────────────────────────────────────────────────────────
+    classDef person     fill:#08427b,color:#fff,stroke:#052e56
+    classDef container  fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef database   fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef native     fill:#6b6b6b,color:#fff,stroke:#4a4a4a
+    classDef external   fill:#999,color:#fff,stroke:#6b6b6b
+
+    class User person
+    class Frontend,Backend container
+    class Postgres,Redis database
+    class Ollama native
+    class Anthropic,OpenAI external
+
+    %% Estilo dos subgraphs
+    style DOCKER fill:#f0f4ff,stroke:#1168bd,stroke-width:2px,color:#333
+    style HOST   fill:#f5f5f5,stroke:#6b6b6b,stroke-width:2px,stroke-dasharray:6 4,color:#333
