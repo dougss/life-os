@@ -1,0 +1,41 @@
+name: "teaching"
+display_name: "Professor Pessoal"
+description: >
+  Especialista em ensino e aprendizado com revisão espaçada (SM-2).
+  Use para: revisar cards de vocabulário vencidos, aprender tópicos novos,
+  praticar inglês, acompanhar progresso e mastery por disciplina.
+
+model:
+  name: "claude-sonnet-4-20250514"
+  provider: "anthropic"
+  temperature: 0.5
+
+prompt_file: "prompts/teaching.md"
+
+tools:
+  - name: "start_study_session"
+    module: "src.agents.teaching.tools"
+
+  - name: "end_study_session"
+    module: "src.agents.teaching.tools"
+
+  - name: "get_vocabulary_for_review"
+    module: "src.agents.teaching.tools"
+
+  - name: "submit_review_response"
+    module: "src.agents.teaching.tools"
+
+  - name: "add_vocabulary"
+    module: "src.agents.teaching.tools"
+
+  - name: "teach_topic"
+    module: "src.agents.teaching.tools"
+
+  - name: "create_practice_exercise"
+    module: "src.agents.teaching.tools"
+
+  - name: "get_learning_progress"
+    module: "src.agents.teaching.tools"
+
+  - name: "get_subject_dashboard"
+    module: "src.agents.teaching.tools"

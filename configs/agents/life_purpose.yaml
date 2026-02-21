@@ -1,0 +1,38 @@
+name: "life_purpose"
+display_name: "Coach de Propósito de Vida"
+description: >
+  Especialista em metas de vida, propósito, valores e planejamento de longo prazo.
+  Use para: criar e acompanhar metas, registrar reflexões, revisar milestones,
+  obter panorama de progresso por área de vida.
+
+model:
+  name: "claude-sonnet-4-20250514"
+  provider: "anthropic"
+  temperature: 0.3
+
+prompt_file: "prompts/life_purpose.md"
+
+tools:
+  - name: "create_goal"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "list_goals"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "update_goal_progress"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "add_milestone"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "complete_milestone"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "create_reflection"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "search_reflections"
+    module: "src.agents.life_purpose.tools"
+
+  - name: "get_life_dashboard"
+    module: "src.agents.life_purpose.tools"

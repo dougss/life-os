@@ -1,0 +1,18 @@
+name: "supervisor"
+display_name: "Life OS"
+description: "Agente central que recebe todas as mensagens e roteia para o especialista correto."
+
+model:
+  name: "claude-sonnet-4-20250514"
+  provider: "anthropic"
+  temperature: 0.2
+
+prompt_file: "prompts/supervisor.md"
+
+# Agentes disponíveis como tools do supervisor (agents-as-tools pattern).
+# Cada slug referencia um arquivo em configs/agents/<slug>.yaml.
+agents:
+  - life_purpose
+  - health_fitness
+  - finance
+  - teaching

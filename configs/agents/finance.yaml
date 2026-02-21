@@ -1,0 +1,45 @@
+name: "finance"
+display_name: "Coach Financeiro"
+description: >
+  Especialista em finanças pessoais, investimentos e liberdade financeira.
+  Use para: registrar transações, analisar gastos por categoria, acompanhar
+  carteira de investimentos, calcular patrimônio líquido, definir metas financeiras.
+  Não fornece aconselhamento financeiro profissional.
+
+model:
+  name: "claude-sonnet-4-20250514"
+  provider: "anthropic"
+  temperature: 0.3
+
+prompt_file: "prompts/finance.md"
+
+tools:
+  - name: "log_transaction"
+    module: "src.agents.finance.tools"
+
+  - name: "get_monthly_summary"
+    module: "src.agents.finance.tools"
+
+  - name: "get_category_spending"
+    module: "src.agents.finance.tools"
+
+  - name: "create_financial_goal"
+    module: "src.agents.finance.tools"
+
+  - name: "update_holding"
+    module: "src.agents.finance.tools"
+
+  - name: "get_portfolio_summary"
+    module: "src.agents.finance.tools"
+
+  - name: "get_net_worth"
+    module: "src.agents.finance.tools"
+
+  - name: "snapshot_net_worth"
+    module: "src.agents.finance.tools"
+
+  - name: "suggest_budget_adjustment"
+    module: "src.agents.finance.tools"
+
+  - name: "analyze_investment_allocation"
+    module: "src.agents.finance.tools"

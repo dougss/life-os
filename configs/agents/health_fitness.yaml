@@ -1,0 +1,44 @@
+name: "health_fitness"
+display_name: "Coach de Saúde & Fitness"
+description: >
+  Especialista em treinos, composição corporal e nutrição.
+  Use para: registrar treinos e exercícios, acompanhar peso e medidas,
+  registrar refeições, criar plano de dieta, sugerir treino baseado no histórico.
+
+model:
+  name: "claude-sonnet-4-20250514"
+  provider: "anthropic"
+  temperature: 0.3
+
+prompt_file: "prompts/health_fitness.md"
+
+tools:
+  - name: "log_workout"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "add_exercise_set"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "get_workout_history"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "log_body_measurement"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "get_body_progress"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "log_meal"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "get_nutrition_summary"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "create_diet_plan"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "suggest_workout"
+    module: "src.agents.health_fitness.tools"
+
+  - name: "get_health_dashboard"
+    module: "src.agents.health_fitness.tools"
