@@ -1,0 +1,46 @@
+"""Supervisor graph — orchestrates specialized agents as tools."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+try:
+    from langchain.agents import create_agent as _create_agent
+except ImportError:
+    from langgraph.prebuilt import create_react_agent as _create_agent  # type: ignore[no-redef]
+
+from src.agents.registry import AgentRegistry
+from src.shared.config_loader import load_supervisor_config
+from src.shared.models import get_model
+
+
+def build_supervisor(
+    registry: AgentRegistry,
+    config_path: Path | str = Path("configs/supervisor.yaml"),
+    checkpointer: Any = None,
+) -> Any:
+    """Build and compile the supervisor agent.
+
+    Args:
+        registry: Populated AgentRegistry with at least the agent tools needed.
+        config_path: Path to supervisor.yaml.
+        checkpointer: Optional LangGraph checkpointer for persistence.
+
+    Returns:
+        Compiled LangGraph supervisor agent.
+    """
+    config = load_supervisor_config(Path(config_path))
+    model = get_model(config.model.model_dump())
+    system_prompt = Path(config.prompt_file).read_text()
+
+    tools = [registry.make_tool(name) for name in config.agents]
+
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "tools": tools,
+        "prompt": system_prompt,
+    }
+    if checkpointer is not None:
+        kwargs["checkpointer"] = checkpointer
+
+    return _create_agent(**kwargs)
