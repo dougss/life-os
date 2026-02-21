@@ -45,7 +45,16 @@ def _get_supervisor() -> Any:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _registry, _supervisor
+    import os
     settings = get_settings()
+
+    # Propagate API keys from Settings (.env) into os.environ so that
+    # langchain's init_chat_model can resolve them at model-call time.
+    if settings.ANTHROPIC_API_KEY:
+        os.environ.setdefault("ANTHROPIC_API_KEY", settings.ANTHROPIC_API_KEY)
+    if settings.OPENAI_API_KEY:
+        os.environ.setdefault("OPENAI_API_KEY", settings.OPENAI_API_KEY)
+
     await init_pool(settings.DATABASE_URI)
 
     # 1. Build registry (discover configs)
@@ -113,7 +122,17 @@ def create_app() -> FastAPI:
             config={"configurable": {"thread_id": request.thread_id}},
         )
         messages = result.get("messages", [])
-        reply = messages[-1].content if messages else ""
+        reply = ""
+        for msg in reversed(messages):
+            content = msg.content
+            if isinstance(content, str) and content.strip():
+                reply = content
+                break
+            if isinstance(content, list):
+                text_parts = [p["text"] for p in content if isinstance(p, dict) and p.get("type") == "text" and p.get("text", "").strip()]
+                if text_parts:
+                    reply = "\n".join(text_parts)
+                    break
         return {"reply": reply, "thread_id": request.thread_id}
 
     return app

@@ -10,7 +10,7 @@ def test_settings_reads_env_vars():
     from src.shared.settings import get_settings
 
     s = get_settings()
-    assert s.DATABASE_URI == "postgresql://life_os:test@localhost:5432/life_os_test"
+    assert s.DATABASE_URI == "postgresql://life_os_test:test@localhost:5432/life_os_test"
     assert s.APP_ENV == "test"
     assert s.ANTHROPIC_API_KEY == "test-key"
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 # Inject test env vars BEFORE any module that might load Settings
-os.environ.setdefault("DATABASE_URI", "postgresql://life_os:test@localhost:5432/life_os_test")
+os.environ.setdefault("DATABASE_URI", "postgresql://life_os_test:test@localhost:5432/life_os_test")
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
 os.environ.setdefault("OPENAI_API_KEY", "test-key")
