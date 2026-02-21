@@ -25,7 +25,7 @@ $$ LANGUAGE plpgsql;
 -- Armazenado como tabela para suportar futuras extensões e para FK de outras
 -- tabelas sem hardcoding de user_id no código.
 -- =============================================================================
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     username     VARCHAR(64) NOT NULL,
     display_name VARCHAR(128) NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE users (
     CONSTRAINT users_username_key UNIQUE (username)
 );
 
-CREATE TRIGGER trg_users_updated_at
+CREATE OR REPLACE TRIGGER trg_users_updated_at
     BEFORE UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -50,7 +50,7 @@ COMMENT ON COLUMN users.preferences  IS 'Preferências de UI e comportamento: te
 -- backend via AgentRegistry.discover() com base nos YAMLs de configuração.
 -- Permite rastrear qual agente foi usado em cada conversa e monitorar custos.
 -- =============================================================================
-CREATE TABLE agents (
+CREATE TABLE IF NOT EXISTS agents (
     id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     slug          VARCHAR(32)  NOT NULL,
     display_name  VARCHAR(128) NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE agents (
     CONSTRAINT agents_slug_key UNIQUE (slug)
 );
 
-CREATE TRIGGER trg_agents_updated_at
+CREATE OR REPLACE TRIGGER trg_agents_updated_at
     BEFORE UPDATE ON agents
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -80,7 +80,7 @@ COMMENT ON COLUMN agents.is_active    IS 'FALSE desativa o agente sem deletar o 
 -- O dual-write pattern mantém dados legíveis aqui enquanto o LangGraph
 -- persiste o estado completo em suas tabelas internas de checkpoint.
 -- =============================================================================
-CREATE TABLE conversations (
+CREATE TABLE IF NOT EXISTS conversations (
     id                   UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id              UUID         NOT NULL,
     agent_id             UUID,
@@ -102,18 +102,18 @@ CREATE TABLE conversations (
         CHECK (status IN ('active', 'archived', 'deleted'))
 );
 
-CREATE INDEX idx_conversations_user_id   ON conversations (user_id);
-CREATE INDEX idx_conversations_agent_id  ON conversations (agent_id);
-CREATE INDEX idx_conversations_status    ON conversations (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_conversations_user_id   ON conversations (user_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_agent_id  ON conversations (agent_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_status    ON conversations (user_id, status);
 
-CREATE TRIGGER trg_conversations_updated_at
+CREATE OR REPLACE TRIGGER trg_conversations_updated_at
     BEFORE UPDATE ON conversations
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMENT ON TABLE  conversations                      IS 'Threads de conversa — dual-write com checkpoints do LangGraph.';
 COMMENT ON COLUMN conversations.langgraph_thread_id  IS 'thread_id usado no LangGraph configurable — chave de join com checkpoints.';
 COMMENT ON COLUMN conversations.summary              IS 'Resumo gerado pelo LLM após N mensagens para contexto comprimido.';
-COMMENT ON COLUMN conversations.message_count        IS 'Contador desnormalizado — incrementado via trigger ou aplicação.';
+COMMENT ON COLUMN conversations.message_count        IS 'Contador desnormalizado — incrementado/decrementado via trigger AFTER INSERT/DELETE em messages.';
 COMMENT ON COLUMN conversations.metadata             IS 'Dados extras: agente ativo, último tool_call, flags de interrupt pendente.';
 
 -- =============================================================================
@@ -123,7 +123,7 @@ COMMENT ON COLUMN conversations.metadata             IS 'Dados extras: agente at
 -- estado em checkpoints (opaco), nós também salvamos aqui para leitura direta
 -- pela UI, busca full-text e analytics de custo por conversa.
 -- =============================================================================
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
     id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     conversation_id UUID        NOT NULL,
     role            VARCHAR(16) NOT NULL,
@@ -139,12 +139,35 @@ CREATE TABLE messages (
 );
 
 -- Index composto para paginação cronológica de mensagens por conversa
-CREATE INDEX idx_messages_conversation_created ON messages (conversation_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_conversation_created ON messages (conversation_id, created_at);
 
 COMMENT ON TABLE  messages              IS 'Mensagens individuais — dual-write com o estado do LangGraph.';
 COMMENT ON COLUMN messages.role         IS 'Papel da mensagem: user, assistant, tool (resultado de tool call), system.';
 COMMENT ON COLUMN messages.metadata     IS 'Dados extras: tool_calls, tool_call_id, name (para role=tool), finish_reason.';
 COMMENT ON COLUMN messages.token_count  IS 'Total de tokens da mensagem, preenchido pela camada de aplicação após a chamada LLM.';
+
+-- Trigger para manter message_count desnormalizado em conversations.
+-- AFTER INSERT: incrementa +1. AFTER DELETE: decrementa -1 (mínimo 0).
+-- Usar AFTER (não BEFORE) para garantir que a mensagem já foi confirmada no banco.
+CREATE OR REPLACE FUNCTION update_conversation_message_count()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        UPDATE conversations
+           SET message_count = message_count + 1
+         WHERE id = NEW.conversation_id;
+    ELSIF TG_OP = 'DELETE' THEN
+        UPDATE conversations
+           SET message_count = GREATEST(0, message_count - 1)
+         WHERE id = OLD.conversation_id;
+    END IF;
+    RETURN NULL; -- AFTER trigger: valor de retorno é ignorado pela engine
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_messages_update_count
+    AFTER INSERT OR DELETE ON messages
+    FOR EACH ROW EXECUTE FUNCTION update_conversation_message_count();
 
 -- =============================================================================
 -- memories
@@ -152,8 +175,15 @@ COMMENT ON COLUMN messages.token_count  IS 'Total de tokens da mensagem, preench
 -- Memórias de longo prazo do usuário, acessíveis entre conversas (cross-thread).
 -- Complementa o PostgresStore do LangGraph com metadados ricos e busca vetorial.
 -- importance define prioridade quando o contexto está limitado.
+--
+-- UNIQUE NULLS NOT DISTINCT em (user_id, agent_id, memory_type):
+--   Garante uma entrada por tipo por contexto (global ou por agente), mesmo
+--   quando agent_id é NULL (NULLS NOT DISTINCT trata NULL = NULL para fins de
+--   unicidade — comportamento padrão de PG14+).
+--   A aplicação deve usar ON CONFLICT DO UPDATE para consolidar memórias novas
+--   do mesmo tipo na entrada existente (upsert pattern).
 -- =============================================================================
-CREATE TABLE memories (
+CREATE TABLE IF NOT EXISTS memories (
     id           UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id      UUID          NOT NULL,
     agent_id     UUID,
@@ -172,20 +202,22 @@ CREATE TABLE memories (
     CONSTRAINT memories_memory_type_check
         CHECK (memory_type IN ('fact', 'preference', 'goal', 'reflection', 'context')),
     CONSTRAINT memories_importance_check
-        CHECK (importance >= 0 AND importance <= 2.0)
+        CHECK (importance >= 0 AND importance <= 2.0),
+    CONSTRAINT memories_user_agent_type_key
+        UNIQUE NULLS NOT DISTINCT (user_id, agent_id, memory_type)
 );
 
-CREATE INDEX idx_memories_user_id      ON memories (user_id, is_active);
-CREATE INDEX idx_memories_agent_id     ON memories (agent_id) WHERE agent_id IS NOT NULL;
-CREATE INDEX idx_memories_type         ON memories (user_id, memory_type);
+CREATE INDEX IF NOT EXISTS idx_memories_user_id  ON memories (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_memories_agent_id ON memories (agent_id) WHERE agent_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_memories_type     ON memories (user_id, memory_type);
 
 -- HNSW index para busca por similaridade semântica (cosine distance)
 -- m=16, ef_construction=64 — bom custo/benefício para <100k vetores
-CREATE INDEX idx_memories_embedding ON memories
+CREATE INDEX IF NOT EXISTS idx_memories_embedding ON memories
     USING hnsw (embedding vector_cosine_ops)
     WITH (m = 16, ef_construction = 64);
 
-CREATE TRIGGER trg_memories_updated_at
+CREATE OR REPLACE TRIGGER trg_memories_updated_at
     BEFORE UPDATE ON memories
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -204,7 +236,7 @@ COMMENT ON COLUMN memories.embedding   IS 'Vetor semântico do conteúdo para bu
 --   - deletar embeddings obsoletos por modelo sem afetar registros-fonte
 --   - manter múltiplos modelos em paralelo durante migrações
 -- =============================================================================
-CREATE TABLE embeddings (
+CREATE TABLE IF NOT EXISTS embeddings (
     id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     source_table    VARCHAR(64)  NOT NULL,
     source_id       UUID         NOT NULL,
@@ -216,15 +248,15 @@ CREATE TABLE embeddings (
 );
 
 -- HNSW index para busca cross-table por similaridade semântica
-CREATE INDEX idx_embeddings_embedding ON embeddings
+CREATE INDEX IF NOT EXISTS idx_embeddings_embedding ON embeddings
     USING hnsw (embedding vector_cosine_ops)
     WITH (m = 16, ef_construction = 64);
 
-CREATE INDEX idx_embeddings_source ON embeddings (source_table, source_id);
+CREATE INDEX IF NOT EXISTS idx_embeddings_source ON embeddings (source_table, source_id);
 
-COMMENT ON TABLE  embeddings                IS 'Embeddings vetoriais centralizados — agnóstico a tabela de origem.';
-COMMENT ON COLUMN embeddings.source_table   IS 'Nome da tabela de origem: messages, memories, goals, reflections, vocabulary.';
-COMMENT ON COLUMN embeddings.source_id      IS 'UUID do registro na tabela de origem.';
+COMMENT ON TABLE  embeddings                 IS 'Embeddings vetoriais centralizados — agnóstico a tabela de origem.';
+COMMENT ON COLUMN embeddings.source_table    IS 'Nome da tabela de origem: messages, memories, goals, reflections, vocabulary.';
+COMMENT ON COLUMN embeddings.source_id       IS 'UUID do registro na tabela de origem.';
 COMMENT ON COLUMN embeddings.embedding_model IS 'Modelo usado: text-embedding-3-small, text-embedding-3-large, nomic-embed-text.';
 
 -- =============================================================================
@@ -234,26 +266,32 @@ COMMENT ON COLUMN embeddings.embedding_model IS 'Modelo usado: text-embedding-3-
 -- por modelo/provider. Vinculado opcionalmente a uma mensagem específica.
 -- Permite calcular custo total por conversa, agente e período.
 -- =============================================================================
-CREATE TABLE ai_interactions (
-    id           UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
-    message_id   UUID,
-    provider     VARCHAR(32)    NOT NULL,
-    model_name   VARCHAR(128)   NOT NULL,
-    input_tokens INTEGER        NOT NULL DEFAULT 0,
-    output_tokens INTEGER       NOT NULL DEFAULT 0,
-    latency_ms   INTEGER,
-    cost_usd     DECIMAL(10, 6),
-    created_at   TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+CREATE TABLE IF NOT EXISTS ai_interactions (
+    id            UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
+    message_id    UUID,
+    provider      VARCHAR(32)    NOT NULL,
+    model_name    VARCHAR(128)   NOT NULL,
+    input_tokens  INTEGER        NOT NULL DEFAULT 0,
+    output_tokens INTEGER        NOT NULL DEFAULT 0,
+    latency_ms    INTEGER,
+    cost_usd      DECIMAL(10, 6),
+    created_at    TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
 
     CONSTRAINT ai_interactions_message_id_fkey
         FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE SET NULL,
     CONSTRAINT ai_interactions_provider_check
-        CHECK (provider IN ('anthropic', 'openai', 'ollama'))
+        CHECK (provider IN ('anthropic', 'openai', 'ollama')),
+    CONSTRAINT ai_interactions_input_tokens_check
+        CHECK (input_tokens >= 0),
+    CONSTRAINT ai_interactions_output_tokens_check
+        CHECK (output_tokens >= 0),
+    CONSTRAINT ai_interactions_cost_usd_check
+        CHECK (cost_usd IS NULL OR cost_usd >= 0)
 );
 
-CREATE INDEX idx_ai_interactions_message_id ON ai_interactions (message_id) WHERE message_id IS NOT NULL;
-CREATE INDEX idx_ai_interactions_created_at ON ai_interactions (created_at);
-CREATE INDEX idx_ai_interactions_provider   ON ai_interactions (provider, model_name);
+CREATE INDEX IF NOT EXISTS idx_ai_interactions_message_id ON ai_interactions (message_id) WHERE message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ai_interactions_created_at ON ai_interactions (created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_interactions_provider   ON ai_interactions (provider, model_name);
 
 COMMENT ON TABLE  ai_interactions              IS 'Log de chamadas LLM para rastreamento de custo e latência por provider/modelo.';
 COMMENT ON COLUMN ai_interactions.message_id   IS 'NULL quando a interação é interna (ex: geração de embedding, resumo de conversa).';

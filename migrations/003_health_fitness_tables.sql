@@ -13,7 +13,7 @@
 -- exercícios comuns e expandido conforme o usuário registra novos movimentos.
 -- Serve como referência para workout_sets evitar digitação livre inconsistente.
 -- =============================================================================
-CREATE TABLE exercises (
+CREATE TABLE IF NOT EXISTS exercises (
     id           UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     name         VARCHAR(128) NOT NULL,
     muscle_group VARCHAR(64)  NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE exercises (
     CONSTRAINT exercises_name_key UNIQUE (name)
 );
 
-CREATE INDEX idx_exercises_muscle_group ON exercises (muscle_group);
+CREATE INDEX IF NOT EXISTS idx_exercises_muscle_group ON exercises (muscle_group);
 
 COMMENT ON TABLE  exercises              IS 'Catálogo global de exercícios — referência compartilhada, não user-specific.';
 COMMENT ON COLUMN exercises.muscle_group IS 'Grupo muscular principal: chest, back, shoulders, arms, legs, core, full_body, cardio.';
@@ -63,7 +63,7 @@ ON CONFLICT (name) DO NOTHING;
 -- duration_minutes pode ser calculado pela aplicação a partir de
 -- (completed_at - started_at) ou preenchido manualmente pelo agente.
 -- =============================================================================
-CREATE TABLE workouts (
+CREATE TABLE IF NOT EXISTS workouts (
     id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id          UUID        NOT NULL,
     title            VARCHAR(256),
@@ -82,8 +82,8 @@ CREATE TABLE workouts (
         CHECK (completed_at IS NULL OR completed_at >= started_at)
 );
 
-CREATE INDEX idx_workouts_user_id     ON workouts (user_id, started_at DESC);
-CREATE INDEX idx_workouts_type        ON workouts (user_id, workout_type);
+CREATE INDEX IF NOT EXISTS idx_workouts_user_id ON workouts (user_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_workouts_type    ON workouts (user_id, workout_type);
 
 COMMENT ON TABLE  workouts                  IS 'Sessão de treino do usuário. completed_at NULL = treino em andamento.';
 COMMENT ON COLUMN workouts.title            IS 'Ex: "Peito e Tríceps — Push A", "Cardio HIIT". NULL = treino sem nome.';
@@ -97,8 +97,12 @@ COMMENT ON COLUMN workouts.duration_minutes IS 'Duração total em minutos. Pode
 -- weight_kg) quanto cardio (duration_seconds + distance_meters). Campos
 -- nullable permitem registrar qualquer modalidade sem colunas irrelevantes.
 -- rpe (Rate of Perceived Exertion) é subjetivo — 1 (muito fácil) a 10 (máximo).
+--
+-- ON DELETE RESTRICT em exercise_id: impede deleção de exercícios que possuem
+-- histórico de séries. Exercícios devem ser soft-deleted (is_active = FALSE)
+-- para preservar o histórico de treinos.
 -- =============================================================================
-CREATE TABLE workout_sets (
+CREATE TABLE IF NOT EXISTS workout_sets (
     id               UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     workout_id       UUID           NOT NULL,
     exercise_id      UUID           NOT NULL,
@@ -114,7 +118,7 @@ CREATE TABLE workout_sets (
     CONSTRAINT workout_sets_workout_id_fkey
         FOREIGN KEY (workout_id) REFERENCES workouts (id) ON DELETE CASCADE,
     CONSTRAINT workout_sets_exercise_id_fkey
-        FOREIGN KEY (exercise_id) REFERENCES exercises (id),
+        FOREIGN KEY (exercise_id) REFERENCES exercises (id) ON DELETE RESTRICT,
     CONSTRAINT workout_sets_set_number_check
         CHECK (set_number >= 1),
     CONSTRAINT workout_sets_rpe_check
@@ -125,8 +129,8 @@ CREATE TABLE workout_sets (
         CHECK (reps IS NULL OR reps >= 0)
 );
 
-CREATE INDEX idx_workout_sets_workout_id   ON workout_sets (workout_id);
-CREATE INDEX idx_workout_sets_exercise_id  ON workout_sets (exercise_id);
+CREATE INDEX IF NOT EXISTS idx_workout_sets_workout_id  ON workout_sets (workout_id);
+CREATE INDEX IF NOT EXISTS idx_workout_sets_exercise_id ON workout_sets (exercise_id);
 
 COMMENT ON TABLE  workout_sets                  IS 'Séries individuais de um treino — força (reps+weight) ou cardio (duration+distance).';
 COMMENT ON COLUMN workout_sets.set_number       IS 'Número da série dentro do exercício neste treino (começa em 1).';
@@ -141,7 +145,7 @@ COMMENT ON COLUMN workout_sets.distance_meters  IS 'Distância em metros — usa
 -- nullable — o usuário registra apenas o que mediu na sessão.
 -- measured_at permite múltiplos registros por dia (manhã/noite, em jejum, etc).
 -- =============================================================================
-CREATE TABLE body_measurements (
+CREATE TABLE IF NOT EXISTS body_measurements (
     id               UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id          UUID           NOT NULL,
     weight_kg        DECIMAL(5, 2),
@@ -165,12 +169,12 @@ CREATE TABLE body_measurements (
         CHECK (muscle_mass_kg IS NULL OR muscle_mass_kg > 0)
 );
 
-CREATE INDEX idx_body_measurements_user_measured ON body_measurements (user_id, measured_at DESC);
+CREATE INDEX IF NOT EXISTS idx_body_measurements_user_measured ON body_measurements (user_id, measured_at DESC);
 
-COMMENT ON TABLE  body_measurements              IS 'Medidas corporais periódicas — todos os campos são opcionais exceto user_id.';
-COMMENT ON COLUMN body_measurements.body_fat_pct IS 'Percentual de gordura corporal: 1–70%. Medido por bioimpedância ou dobras cutâneas.';
+COMMENT ON TABLE  body_measurements                IS 'Medidas corporais periódicas — todos os campos são opcionais exceto user_id.';
+COMMENT ON COLUMN body_measurements.body_fat_pct   IS 'Percentual de gordura corporal: 1–70%. Medido por bioimpedância ou dobras cutâneas.';
 COMMENT ON COLUMN body_measurements.muscle_mass_kg IS 'Massa muscular em kg — calculada pela balança de bioimpedância.';
-COMMENT ON COLUMN body_measurements.measured_at  IS 'Momento da medição. Permite múltiplos registros por dia (jejum vs. pós-refeição).';
+COMMENT ON COLUMN body_measurements.measured_at    IS 'Momento da medição. Permite múltiplos registros por dia (jejum vs. pós-refeição).';
 
 -- =============================================================================
 -- nutrition_logs
@@ -179,7 +183,7 @@ COMMENT ON COLUMN body_measurements.measured_at  IS 'Momento da medição. Permi
 -- opcionais — o usuário pode registrar apenas a descrição sem valores exatos.
 -- O agente calcula totais diários via SUM agrupado por DATE(logged_at).
 -- =============================================================================
-CREATE TABLE nutrition_logs (
+CREATE TABLE IF NOT EXISTS nutrition_logs (
     id          UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     UUID           NOT NULL,
     meal_type   VARCHAR(16)    NOT NULL,
@@ -204,8 +208,8 @@ CREATE TABLE nutrition_logs (
         CHECK (fat_g IS NULL OR fat_g >= 0)
 );
 
-CREATE INDEX idx_nutrition_logs_user_logged ON nutrition_logs (user_id, logged_at DESC);
-CREATE INDEX idx_nutrition_logs_meal_type   ON nutrition_logs (user_id, meal_type);
+CREATE INDEX IF NOT EXISTS idx_nutrition_logs_user_logged ON nutrition_logs (user_id, logged_at DESC);
+CREATE INDEX IF NOT EXISTS idx_nutrition_logs_meal_type   ON nutrition_logs (user_id, meal_type);
 
 COMMENT ON TABLE  nutrition_logs             IS 'Log de refeições e macronutrientes — campos de macro são opcionais.';
 COMMENT ON COLUMN nutrition_logs.meal_type   IS 'Tipo da refeição: breakfast, lunch, dinner, snack, pre_workout, post_workout.';
@@ -215,10 +219,10 @@ COMMENT ON COLUMN nutrition_logs.description IS 'Descrição livre da refeição
 -- diet_plans
 -- =============================================================================
 -- Plano alimentar ativo do usuário com metas de macronutrientes por dia.
--- Apenas um plano deve estar is_active = TRUE por vez — enforçado pela
--- aplicação ao ativar um novo plano (desativa o anterior).
+-- Apenas um plano deve estar is_active = TRUE por vez — enforçado pelo
+-- UNIQUE INDEX parcial abaixo e pela aplicação ao ativar um novo plano.
 -- =============================================================================
-CREATE TABLE diet_plans (
+CREATE TABLE IF NOT EXISTS diet_plans (
     id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id          UUID         NOT NULL,
     name             VARCHAR(128) NOT NULL,
@@ -246,13 +250,13 @@ CREATE TABLE diet_plans (
         CHECK (target_fat_g >= 0)
 );
 
-CREATE INDEX idx_diet_plans_user_active ON diet_plans (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_diet_plans_user_active ON diet_plans (user_id, is_active);
 
 -- Garante no banco que apenas um plano pode estar ativo por usuário
-CREATE UNIQUE INDEX idx_diet_plans_one_active_per_user
+CREATE UNIQUE INDEX IF NOT EXISTS idx_diet_plans_one_active_per_user
     ON diet_plans (user_id) WHERE is_active = TRUE;
 
-CREATE TRIGGER trg_diet_plans_updated_at
+CREATE OR REPLACE TRIGGER trg_diet_plans_updated_at
     BEFORE UPDATE ON diet_plans
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 

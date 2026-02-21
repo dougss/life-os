@@ -58,7 +58,7 @@
 -- independentes. current_level e target_level guiam o agente na calibragem
 -- de dificuldade dos materiais e exercícios.
 -- =============================================================================
-CREATE TABLE subjects (
+CREATE TABLE IF NOT EXISTS subjects (
     id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID         NOT NULL,
     name            VARCHAR(128) NOT NULL,
@@ -79,9 +79,9 @@ CREATE TABLE subjects (
         CHECK (target_level IS NULL OR target_level IN ('beginner', 'elementary', 'intermediate', 'upper_intermediate', 'advanced', 'fluent'))
 );
 
-CREATE INDEX idx_subjects_user_id ON subjects (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_subjects_user_id ON subjects (user_id, is_active);
 
-CREATE TRIGGER trg_subjects_updated_at
+CREATE OR REPLACE TRIGGER trg_subjects_updated_at
     BEFORE UPDATE ON subjects
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -101,7 +101,7 @@ COMMENT ON COLUMN subjects.target_level  IS 'Nível-alvo desejado pelo usuário.
 -- Present Perfect. mastery_level (0–1) rastreia o domínio do tópico com
 -- base em sessões e revisões.
 -- =============================================================================
-CREATE TABLE learning_topics (
+CREATE TABLE IF NOT EXISTS learning_topics (
     id               UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     subject_id       UUID           NOT NULL,
     parent_id        UUID,
@@ -124,10 +124,10 @@ CREATE TABLE learning_topics (
         CHECK (estimated_hours IS NULL OR estimated_hours > 0)
 );
 
-CREATE INDEX idx_learning_topics_subject_id ON learning_topics (subject_id);
-CREATE INDEX idx_learning_topics_parent_id  ON learning_topics (parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_learning_topics_subject_id ON learning_topics (subject_id);
+CREATE INDEX IF NOT EXISTS idx_learning_topics_parent_id  ON learning_topics (parent_id) WHERE parent_id IS NOT NULL;
 
-CREATE TRIGGER trg_learning_topics_updated_at
+CREATE OR REPLACE TRIGGER trg_learning_topics_updated_at
     BEFORE UPDATE ON learning_topics
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -145,7 +145,7 @@ COMMENT ON COLUMN learning_topics.is_completed    IS 'TRUE quando mastery_level 
 -- contexto. Os campos SM-2 são atualizados pela aplicação após cada revisão
 -- com base na fórmula descrita no cabeçalho desta migration.
 -- =============================================================================
-CREATE TABLE vocabulary (
+CREATE TABLE IF NOT EXISTS vocabulary (
     id                UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
     subject_id        UUID          NOT NULL,
     word              VARCHAR(256)  NOT NULL,
@@ -177,13 +177,13 @@ CREATE TABLE vocabulary (
         CHECK (repetitions >= 0)
 );
 
-CREATE TRIGGER trg_vocabulary_updated_at
+CREATE OR REPLACE TRIGGER trg_vocabulary_updated_at
     BEFORE UPDATE ON vocabulary
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- Index principal para o agente buscar cards prontos para revisão
-CREATE INDEX idx_vocabulary_subject_review ON vocabulary (subject_id, next_review_at ASC);
-CREATE INDEX idx_vocabulary_next_review_at ON vocabulary (next_review_at ASC) WHERE repetitions > 0;
+CREATE INDEX IF NOT EXISTS idx_vocabulary_subject_review ON vocabulary (subject_id, next_review_at ASC);
+CREATE INDEX IF NOT EXISTS idx_vocabulary_next_review_at ON vocabulary (next_review_at ASC) WHERE repetitions > 0;
 
 COMMENT ON TABLE  vocabulary                   IS 'Cards de vocabulário com revisão espaçada SM-2. Ver cabeçalho da migration para fórmula.';
 COMMENT ON COLUMN vocabulary.difficulty_level  IS 'Dificuldade subjetiva: 1 (trivial) – 5 (muito difícil). Usada na seleção inicial de cards.';
@@ -202,7 +202,7 @@ COMMENT ON COLUMN vocabulary.context_notes     IS 'Notas do agente ou do usuári
 -- (review_responses) ou atividades de prática. cards_reviewed e cards_correct
 -- são desnormalizados para consulta rápida de performance sem JOIN.
 -- =============================================================================
-CREATE TABLE study_sessions (
+CREATE TABLE IF NOT EXISTS study_sessions (
     id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID         NOT NULL,
     subject_id      UUID         NOT NULL,
@@ -214,6 +214,7 @@ CREATE TABLE study_sessions (
     notes           TEXT,
     started_at      TIMESTAMPTZ  NOT NULL,
     completed_at    TIMESTAMPTZ,
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
 
     CONSTRAINT study_sessions_user_id_fkey
         FOREIGN KEY (user_id) REFERENCES users (id),
@@ -231,14 +232,20 @@ CREATE TABLE study_sessions (
         CHECK (completed_at IS NULL OR completed_at >= started_at)
 );
 
-CREATE INDEX idx_study_sessions_user_id    ON study_sessions (user_id, started_at DESC);
-CREATE INDEX idx_study_sessions_subject_id ON study_sessions (subject_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_sessions_user_id    ON study_sessions (user_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_sessions_subject_id ON study_sessions (subject_id, started_at DESC);
+
+-- Trigger para atualizar updated_at ao finalizar sessão (completed_at, cards_reviewed, etc.)
+CREATE OR REPLACE TRIGGER trg_study_sessions_updated_at
+    BEFORE UPDATE ON study_sessions
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 COMMENT ON TABLE  study_sessions                  IS 'Sessões de estudo — agrupa revisões de cards e atividades de prática.';
 COMMENT ON COLUMN study_sessions.session_type     IS 'lesson: aula nova; review: revisão SM-2; practice: exercícios livres; conversation: conversa; test: avaliação.';
 COMMENT ON COLUMN study_sessions.cards_reviewed   IS 'Total de cards revisados na sessão (desnormalizado para leitura rápida).';
 COMMENT ON COLUMN study_sessions.cards_correct    IS 'Total de acertos na sessão — base para calcular taxa de acerto (cards_correct / cards_reviewed).';
 COMMENT ON COLUMN study_sessions.topic_id         IS 'NULL = sessão de vocabulário geral; preenchido = sessão focada em tópico específico.';
+COMMENT ON COLUMN study_sessions.updated_at       IS 'Atualizado automaticamente via trigger ao registrar completed_at ou corrigir cards.';
 
 -- =============================================================================
 -- review_responses
@@ -248,7 +255,7 @@ COMMENT ON COLUMN study_sessions.topic_id         IS 'NULL = sessão de vocabul�
 -- interval_days e repetitions na tabela vocabulary após cada resposta.
 -- Vinculado opcionalmente a um card (vocabulary_id) ou a um tópico (topic_id).
 -- =============================================================================
-CREATE TABLE review_responses (
+CREATE TABLE IF NOT EXISTS review_responses (
     id                     UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     session_id             UUID           NOT NULL,
     vocabulary_id          UUID,
@@ -275,8 +282,8 @@ CREATE TABLE review_responses (
         CHECK (vocabulary_id IS NOT NULL OR topic_id IS NOT NULL)
 );
 
-CREATE INDEX idx_review_responses_session_id    ON review_responses (session_id);
-CREATE INDEX idx_review_responses_vocabulary_id ON review_responses (vocabulary_id) WHERE vocabulary_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_review_responses_session_id    ON review_responses (session_id);
+CREATE INDEX IF NOT EXISTS idx_review_responses_vocabulary_id ON review_responses (vocabulary_id) WHERE vocabulary_id IS NOT NULL;
 
 COMMENT ON TABLE  review_responses                    IS 'Respostas individuais de revisão — input para atualização do SM-2 em vocabulary.';
 COMMENT ON COLUMN review_responses.quality_rating     IS 'Rating SM-2: 0=blackout, 1=errou/reconheceu, 2=errou/familiar, 3=acertou com esforço, 4=acertou hesitante, 5=acertou imediato.';

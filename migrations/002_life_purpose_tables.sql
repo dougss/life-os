@@ -13,7 +13,7 @@
 -- um domínio de atenção e intenção (Carreira, Saúde, Relacionamentos, etc.).
 -- importance_rank permite ao agente priorizar e contextualizar metas por área.
 -- =============================================================================
-CREATE TABLE life_areas (
+CREATE TABLE IF NOT EXISTS life_areas (
     id               UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id          UUID         NOT NULL,
     name             VARCHAR(128) NOT NULL,
@@ -31,9 +31,9 @@ CREATE TABLE life_areas (
         CHECK (importance_rank BETWEEN 1 AND 10)
 );
 
-CREATE INDEX idx_life_areas_user_id ON life_areas (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_life_areas_user_id ON life_areas (user_id, is_active);
 
-CREATE TRIGGER trg_life_areas_updated_at
+CREATE OR REPLACE TRIGGER trg_life_areas_updated_at
     BEFORE UPDATE ON life_areas
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -58,7 +58,7 @@ COMMENT ON COLUMN life_areas.is_active        IS 'FALSE arquiva a área sem dele
 -- objetivos grandes em sub-metas. O agente só cria metas após confirmação
 -- explícita do usuário — nunca por inferência.
 -- =============================================================================
-CREATE TABLE goals (
+CREATE TABLE IF NOT EXISTS goals (
     id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID         NOT NULL,
     life_area_id    UUID,
@@ -88,11 +88,11 @@ CREATE TABLE goals (
         CHECK (progress_pct BETWEEN 0 AND 100)
 );
 
-CREATE INDEX idx_goals_user_status     ON goals (user_id, status);
-CREATE INDEX idx_goals_life_area_id    ON goals (life_area_id) WHERE life_area_id IS NOT NULL;
-CREATE INDEX idx_goals_parent_goal_id  ON goals (parent_goal_id) WHERE parent_goal_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_goals_user_status     ON goals (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_goals_life_area_id    ON goals (life_area_id) WHERE life_area_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_goals_parent_goal_id  ON goals (parent_goal_id) WHERE parent_goal_id IS NOT NULL;
 
-CREATE TRIGGER trg_goals_updated_at
+CREATE OR REPLACE TRIGGER trg_goals_updated_at
     BEFORE UPDATE ON goals
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -110,13 +110,15 @@ COMMENT ON COLUMN goals.is_active        IS 'FALSE arquiva a meta sem impactar s
 -- Marcos de progresso de uma meta. Quebram objetivos grandes em etapas
 -- verificáveis. O agente registra completed_at quando o usuário confirma
 -- a conclusão — nunca automaticamente.
+-- is_active permite arquivar marcos sem deletar — consistente com demais tabelas.
 -- =============================================================================
-CREATE TABLE milestones (
+CREATE TABLE IF NOT EXISTS milestones (
     id             UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     goal_id        UUID         NOT NULL,
     title          VARCHAR(256) NOT NULL,
     description    TEXT,
     is_completed   BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
     target_date    DATE,
     completed_at   TIMESTAMPTZ,
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -130,10 +132,11 @@ CREATE TABLE milestones (
         )
 );
 
-CREATE INDEX idx_milestones_goal_id ON milestones (goal_id, is_completed);
+CREATE INDEX IF NOT EXISTS idx_milestones_goal_id ON milestones (goal_id, is_completed);
 
 COMMENT ON TABLE  milestones                IS 'Marcos de progresso de uma meta — etapas verificáveis e com data.';
 COMMENT ON COLUMN milestones.is_completed   IS 'TRUE somente após confirmação explícita do usuário na conversa.';
+COMMENT ON COLUMN milestones.is_active      IS 'FALSE arquiva o marco sem deletar — soft delete consistente com demais tabelas.';
 COMMENT ON COLUMN milestones.completed_at   IS 'Timestamp de conclusão — obrigatório quando is_completed = TRUE (enforçado por CHECK).';
 
 -- =============================================================================
@@ -144,7 +147,7 @@ COMMENT ON COLUMN milestones.completed_at   IS 'Timestamp de conclusão — obri
 -- do tempo. key_insights é um array de strings para facilitar busca.
 -- embedding habilita busca semântica ("reflexões sobre procrastinação").
 -- =============================================================================
-CREATE TABLE reflections (
+CREATE TABLE IF NOT EXISTS reflections (
     id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id       UUID         NOT NULL,
     goal_id       UUID,
@@ -165,11 +168,11 @@ CREATE TABLE reflections (
         CHECK (energy_level BETWEEN 1 AND 10)
 );
 
-CREATE INDEX idx_reflections_user_id  ON reflections (user_id, created_at DESC);
-CREATE INDEX idx_reflections_goal_id  ON reflections (goal_id) WHERE goal_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_reflections_user_id  ON reflections (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reflections_goal_id  ON reflections (goal_id) WHERE goal_id IS NOT NULL;
 
 -- HNSW index para busca semântica: "reflita sobre X"
-CREATE INDEX idx_reflections_embedding ON reflections
+CREATE INDEX IF NOT EXISTS idx_reflections_embedding ON reflections
     USING hnsw (embedding vector_cosine_ops)
     WITH (m = 16, ef_construction = 64);
 

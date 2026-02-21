@@ -14,7 +14,7 @@
 -- desnormalizado e atualizado pela aplicação a cada transação — permite
 -- consulta instantânea sem SUM de todas as transações.
 -- =============================================================================
-CREATE TABLE financial_accounts (
+CREATE TABLE IF NOT EXISTS financial_accounts (
     id              UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID           NOT NULL,
     name            VARCHAR(128)   NOT NULL,
@@ -35,9 +35,9 @@ CREATE TABLE financial_accounts (
         CHECK (char_length(currency) = 3)
 );
 
-CREATE INDEX idx_financial_accounts_user_id ON financial_accounts (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_financial_accounts_user_id ON financial_accounts (user_id, is_active);
 
-CREATE TRIGGER trg_financial_accounts_updated_at
+CREATE OR REPLACE TRIGGER trg_financial_accounts_updated_at
     BEFORE UPDATE ON financial_accounts
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -54,7 +54,7 @@ COMMENT ON COLUMN financial_accounts.is_active       IS 'FALSE arquiva a conta s
 -- categorias em grupos: Moradia → Aluguel, Condomínio, Contas.
 -- monthly_limit NULL = categoria sem limite definido (apenas para rastreio).
 -- =============================================================================
-CREATE TABLE budget_categories (
+CREATE TABLE IF NOT EXISTS budget_categories (
     id             UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id        UUID           NOT NULL,
     parent_id      UUID,
@@ -77,10 +77,10 @@ CREATE TABLE budget_categories (
         CHECK (monthly_limit IS NULL OR monthly_limit >= 0)
 );
 
-CREATE INDEX idx_budget_categories_user_id   ON budget_categories (user_id, is_active);
-CREATE INDEX idx_budget_categories_parent_id ON budget_categories (parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_budget_categories_user_id   ON budget_categories (user_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_budget_categories_parent_id ON budget_categories (parent_id) WHERE parent_id IS NOT NULL;
 
-CREATE TRIGGER trg_budget_categories_updated_at
+CREATE OR REPLACE TRIGGER trg_budget_categories_updated_at
     BEFORE UPDATE ON budget_categories
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -95,8 +95,12 @@ COMMENT ON COLUMN budget_categories.category_type  IS 'income: receita; expense:
 -- Movimentações financeiras do usuário. amount é sempre positivo — o sinal
 -- é determinado por transaction_type (expense reduz saldo, income aumenta).
 -- is_recurring + recurrence_rule suportam despesas fixas (aluguel, assinaturas).
+--
+-- ON DELETE RESTRICT em account_id: impede deleção de contas com histórico de
+-- transações. Contas encerradas devem ser soft-deleted (is_active = FALSE) para
+-- preservar o histórico financeiro (essencial para relatórios e imposto de renda).
 -- =============================================================================
-CREATE TABLE transactions (
+CREATE TABLE IF NOT EXISTS transactions (
     id               UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id          UUID           NOT NULL,
     account_id       UUID           NOT NULL,
@@ -113,7 +117,7 @@ CREATE TABLE transactions (
     CONSTRAINT transactions_user_id_fkey
         FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT transactions_account_id_fkey
-        FOREIGN KEY (account_id) REFERENCES financial_accounts (id),
+        FOREIGN KEY (account_id) REFERENCES financial_accounts (id) ON DELETE RESTRICT,
     CONSTRAINT transactions_category_id_fkey
         FOREIGN KEY (category_id) REFERENCES budget_categories (id),
     CONSTRAINT transactions_transaction_type_check
@@ -127,9 +131,9 @@ CREATE TABLE transactions (
         )
 );
 
-CREATE INDEX idx_transactions_user_date     ON transactions (user_id, date DESC);
-CREATE INDEX idx_transactions_account_id    ON transactions (account_id, date DESC);
-CREATE INDEX idx_transactions_category_id   ON transactions (category_id) WHERE category_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_transactions_user_date   ON transactions (user_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_account_id  ON transactions (account_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions (category_id) WHERE category_id IS NOT NULL;
 
 COMMENT ON TABLE  transactions                   IS 'Movimentações financeiras. amount sempre positivo — sinal implícito no transaction_type.';
 COMMENT ON COLUMN transactions.amount            IS 'Valor absoluto da transação em reais. Sempre > 0.';
@@ -145,7 +149,7 @@ COMMENT ON COLUMN transactions.metadata          IS 'Dados extras: transfer_to_a
 -- para suportar frações de cripto (Bitcoin, ETH). current_price é atualizado
 -- periodicamente pela aplicação para calcular rentabilidade e patrimônio.
 -- =============================================================================
-CREATE TABLE investment_holdings (
+CREATE TABLE IF NOT EXISTS investment_holdings (
     id              UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID            NOT NULL,
     account_id      UUID            NOT NULL,
@@ -175,11 +179,11 @@ CREATE TABLE investment_holdings (
         CHECK (average_cost >= 0)
 );
 
-CREATE INDEX idx_investment_holdings_user_id    ON investment_holdings (user_id);
-CREATE INDEX idx_investment_holdings_account_id ON investment_holdings (account_id);
-CREATE INDEX idx_investment_holdings_ticker      ON investment_holdings (ticker) WHERE ticker IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_investment_holdings_user_id    ON investment_holdings (user_id);
+CREATE INDEX IF NOT EXISTS idx_investment_holdings_account_id ON investment_holdings (account_id);
+CREATE INDEX IF NOT EXISTS idx_investment_holdings_ticker     ON investment_holdings (ticker) WHERE ticker IS NOT NULL;
 
-CREATE TRIGGER trg_investment_holdings_updated_at
+CREATE OR REPLACE TRIGGER trg_investment_holdings_updated_at
     BEFORE UPDATE ON investment_holdings
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -198,7 +202,7 @@ COMMENT ON COLUMN investment_holdings.last_updated_at IS 'Momento da última atu
 -- emergência, entrada de imóvel, aposentadoria. current_amount é atualizado
 -- pelo agente com base no saldo das contas vinculadas ou manualmente.
 -- =============================================================================
-CREATE TABLE financial_goals (
+CREATE TABLE IF NOT EXISTS financial_goals (
     id              UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID           NOT NULL,
     title           VARCHAR(256)   NOT NULL,
@@ -223,9 +227,9 @@ CREATE TABLE financial_goals (
         CHECK (current_amount >= 0)
 );
 
-CREATE INDEX idx_financial_goals_user_id ON financial_goals (user_id, status);
+CREATE INDEX IF NOT EXISTS idx_financial_goals_user_id ON financial_goals (user_id, status);
 
-CREATE TRIGGER trg_financial_goals_updated_at
+CREATE OR REPLACE TRIGGER trg_financial_goals_updated_at
     BEFORE UPDATE ON financial_goals
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -242,7 +246,7 @@ COMMENT ON COLUMN financial_goals.strategy       IS 'Texto livre com a estratég
 -- UNIQUE (user_id, snapshot_date) enforça isso. breakdown detalha o patrimônio
 -- por categoria para análise de diversificação e evolução ao longo do tempo.
 -- =============================================================================
-CREATE TABLE net_worth_snapshots (
+CREATE TABLE IF NOT EXISTS net_worth_snapshots (
     id                UUID           PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id           UUID           NOT NULL,
     total_assets      DECIMAL(15, 2) NOT NULL,
@@ -264,7 +268,7 @@ CREATE TABLE net_worth_snapshots (
         CHECK (net_worth = total_assets - total_liabilities)
 );
 
-CREATE INDEX idx_net_worth_snapshots_user_date ON net_worth_snapshots (user_id, snapshot_date DESC);
+CREATE INDEX IF NOT EXISTS idx_net_worth_snapshots_user_date ON net_worth_snapshots (user_id, snapshot_date DESC);
 
 COMMENT ON TABLE  net_worth_snapshots                   IS 'Snapshots diários do patrimônio líquido. Um por dia por usuário.';
 COMMENT ON COLUMN net_worth_snapshots.total_assets      IS 'Soma de todos os ativos: saldo em contas + valor de mercado dos investimentos.';
