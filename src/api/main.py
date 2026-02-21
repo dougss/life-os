@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, AsyncGenerator
 
@@ -14,7 +16,7 @@ from pydantic import BaseModel as _BaseModel
 
 from src.agents.bootstrap import bootstrap_all_agents
 from src.agents.registry import AgentRegistry
-from src.shared.database import close_pool, init_pool
+from src.shared.database import close_pool, get_pool, init_pool
 from src.shared.memory import get_checkpointer
 from src.shared.settings import get_settings
 from src.supervisor.graph import build_supervisor
@@ -25,6 +27,10 @@ logger = logging.getLogger(__name__)
 class ChatRequest(_BaseModel):
     message: str
     thread_id: str = "default"
+
+
+class CreateThreadRequest(_BaseModel):
+    thread_id: str | None = None
 
 
 # Module-level singletons populated at startup
@@ -205,6 +211,59 @@ def create_app() -> FastAPI:
             yield f"event: message_complete\ndata: {json.dumps(payload)}\n\n"
 
         yield f"event: done\ndata: {json.dumps({'type': 'done'})}\n\n"
+
+    # ---------------------------------------------------------------------------
+    # Threads
+    # ---------------------------------------------------------------------------
+
+    @app.get("/api/threads")
+    async def list_threads(limit: int = 20, offset: int = 0):
+        """List threads from the LangGraph checkpoints table."""
+        threads: list[dict] = []
+        try:
+            pool = get_pool()
+            rows = await pool.fetch(
+                """
+                SELECT thread_id,
+                       checkpoint->>'ts' AS last_message_at
+                FROM checkpoints
+                WHERE checkpoint_ns = ''
+                ORDER BY thread_id
+                LIMIT $1 OFFSET $2
+                """,
+                limit,
+                offset,
+            )
+            threads = [
+                {
+                    "id": r["thread_id"],
+                    "title": None,
+                    "agent_slug": None,
+                    "message_count": 0,
+                    "last_message_at": r["last_message_at"],
+                    "created_at": r["last_message_at"],
+                }
+                for r in rows
+            ]
+        except Exception:
+            # Pool not ready (dev/test with InMemorySaver) or table doesn't exist yet
+            threads = []
+
+        return {"data": threads, "total": len(threads), "limit": limit, "offset": offset}
+
+    @app.post("/api/threads", status_code=201)
+    async def create_thread(request: CreateThreadRequest):
+        """Return a thread_id (existing or newly generated)."""
+        thread_id = request.thread_id or str(uuid.uuid4())
+        return {
+            "thread_id": thread_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    @app.delete("/api/threads/{thread_id}", status_code=204)
+    async def delete_thread(thread_id: str):
+        """Soft-delete a thread (no-op until conversations table is dual-written in Phase 6)."""
+        return None
 
     @app.post("/api/chat/stream")
     async def chat_stream(request: ChatRequest):
