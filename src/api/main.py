@@ -40,6 +40,10 @@ class CreateThreadRequest(_BaseModel):
     thread_id: str | None = None
 
 
+class RenameThreadRequest(_BaseModel):
+    title: str
+
+
 # Module-level singletons populated at startup
 _registry: AgentRegistry | None = None
 _supervisor: Any = None
@@ -305,17 +309,20 @@ def create_app() -> FastAPI:
 
     @app.get("/api/threads")
     async def list_threads(limit: int = 20, offset: int = 0):
-        """List active conversations ordered by most recent activity."""
+        """List active conversations with first message preview."""
         threads: list[dict] = []
         try:
             pool = get_pool()
             rows = await pool.fetch(
                 """
-                SELECT id, langgraph_thread_id, title, message_count,
-                       updated_at, created_at
-                FROM conversations
-                WHERE status = 'active'
-                ORDER BY updated_at DESC
+                SELECT c.id, c.langgraph_thread_id, c.title, c.status,
+                       c.message_count, c.created_at, c.updated_at,
+                       (SELECT content FROM messages
+                        WHERE conversation_id = c.id AND role = 'user'
+                        ORDER BY created_at LIMIT 1) AS first_message
+                FROM conversations c
+                WHERE c.status = 'active'
+                ORDER BY c.updated_at DESC
                 LIMIT $1 OFFSET $2
                 """,
                 limit,
@@ -326,7 +333,9 @@ def create_app() -> FastAPI:
                     "id": str(r["langgraph_thread_id"]),
                     "conversation_id": str(r["id"]),
                     "title": r["title"],
+                    "status": r["status"],
                     "message_count": r["message_count"],
+                    "first_message": r["first_message"],
                     "last_message_at": r["updated_at"].isoformat() if r["updated_at"] else None,
                     "created_at": r["created_at"].isoformat() if r["created_at"] else None,
                 }
@@ -337,6 +346,41 @@ def create_app() -> FastAPI:
 
         return {"data": threads, "total": len(threads), "limit": limit, "offset": offset}
 
+    @app.get("/api/threads/{thread_id}/messages")
+    async def list_thread_messages(thread_id: str, limit: int = 100, offset: int = 0):
+        """Load message history for a thread."""
+        messages: list[dict] = []
+        try:
+            pool = get_pool()
+            rows = await pool.fetch(
+                """
+                SELECT m.id, m.role, m.content, m.metadata, m.created_at
+                FROM messages m
+                WHERE m.conversation_id = (
+                    SELECT id FROM conversations WHERE langgraph_thread_id = $1
+                )
+                ORDER BY m.created_at ASC
+                LIMIT $2 OFFSET $3
+                """,
+                thread_id,
+                limit,
+                offset,
+            )
+            messages = [
+                {
+                    "id": str(r["id"]),
+                    "role": r["role"],
+                    "content": r["content"],
+                    "metadata": json.loads(r["metadata"]) if isinstance(r["metadata"], str) else r["metadata"],
+                    "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+                }
+                for r in rows
+            ]
+        except Exception:
+            logger.warning("Failed to load messages for thread %s", thread_id, exc_info=True)
+
+        return {"data": messages, "total": len(messages), "limit": limit, "offset": offset}
+
     @app.post("/api/threads", status_code=201)
     async def create_thread(request: CreateThreadRequest):
         """Return a thread_id (existing or newly generated)."""
@@ -345,6 +389,21 @@ def create_app() -> FastAPI:
             "thread_id": thread_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
+
+    @app.patch("/api/threads/{thread_id}")
+    async def rename_thread(thread_id: str, request: RenameThreadRequest):
+        """Rename a thread by its langgraph_thread_id."""
+        try:
+            pool = get_pool()
+            await pool.execute(
+                "UPDATE conversations SET title = $2 WHERE langgraph_thread_id = $1",
+                thread_id,
+                request.title[:256],
+            )
+        except Exception:
+            logger.warning("Failed to rename thread %s", thread_id, exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to rename thread")
+        return {"id": thread_id, "title": request.title[:256]}
 
     @app.delete("/api/threads/{thread_id}", status_code=204)
     async def delete_thread(thread_id: str):

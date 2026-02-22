@@ -1,14 +1,20 @@
 "use client";
 
 import { useMemo } from "react";
-import { AssistantRuntimeProvider, useLocalRuntime } from "@assistant-ui/react";
+import {
+  AssistantRuntimeProvider,
+  useLocalRuntime,
+  ExportedMessageRepository,
+} from "@assistant-ui/react";
 import type {
   ChatModelAdapter,
   ChatModelRunResult,
+  ThreadHistoryAdapter,
   ToolCallMessagePart,
 } from "@assistant-ui/react";
-import { streamChat } from "@/lib/chatApi";
+import { fetchMessages, streamChat } from "@/lib/chatApi";
 import { Thread } from "@/components/assistant-ui/thread";
+import type { ThreadMessage } from "@/lib/chatApi";
 
 function createAdapter(threadId: string): ChatModelAdapter {
   return {
@@ -104,13 +110,47 @@ function createAdapter(threadId: string): ChatModelAdapter {
   };
 }
 
+function convertToThreadMessage(msg: ThreadMessage) {
+  if (msg.role === "tool") return null;
+  return {
+    role: msg.role as "user" | "assistant",
+    content: [{ type: "text" as const, text: msg.content }],
+    id: msg.id,
+    createdAt: new Date(msg.created_at),
+  };
+}
+
 interface AssistantProps {
   threadId: string;
 }
 
 export function Assistant({ threadId }: AssistantProps) {
   const adapter = useMemo(() => createAdapter(threadId), [threadId]);
-  const runtime = useLocalRuntime(adapter);
+
+  const historyAdapter = useMemo<ThreadHistoryAdapter>(
+    () => ({
+      async load() {
+        const messages = await fetchMessages(threadId);
+        const converted = messages
+          .map(convertToThreadMessage)
+          .filter(Boolean) as Array<{
+          role: "user" | "assistant";
+          content: Array<{ type: "text"; text: string }>;
+          id: string;
+          createdAt: Date;
+        }>;
+        return ExportedMessageRepository.fromArray(converted);
+      },
+      async append() {
+        // Messages are persisted server-side via dual-write
+      },
+    }),
+    [threadId],
+  );
+
+  const runtime = useLocalRuntime(adapter, {
+    adapters: { history: historyAdapter },
+  });
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
