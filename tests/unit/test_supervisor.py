@@ -73,6 +73,8 @@ def test_build_supervisor_passes_agent_tools(supervisor_yaml, mock_registry):
     tool_names = [t.name for t in captured_tools]
     assert "alpha" in tool_names
     assert "beta" in tool_names
+    assert "remember_fact" in tool_names
+    assert "recall_memories" in tool_names
 
 
 # ---------------------------------------------------------------------------

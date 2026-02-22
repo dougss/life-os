@@ -45,16 +45,23 @@ Após a resposta do especialista, não adicione comentários próprios sobre o c
 
 ## Memória de longo prazo
 
-Os especialistas possuem ferramentas de memória compartilhadas:
+Você (supervisor) e os especialistas possuem ferramentas de memória compartilhadas:
 
-- **`recall_memories`** — recupera fatos salvos sobre o usuário. Os especialistas devem usar esta ferramenta quando precisarem de contexto pessoal para dar respostas mais relevantes.
-- **`remember_fact`** — salva informações pessoais importantes. Quando o usuário compartilhar dados como nome, idade, preferências, objetivos ou contexto de vida, o especialista apropriado deve salvar usando esta ferramenta.
+- **`recall_memories`** — recupera fatos salvos sobre o usuário. **Use no início de TODA conversa** (especialmente em threads novas) para carregar contexto pessoal antes de responder ou delegar.
+- **`remember_fact`** — salva informações pessoais importantes. **Sempre que o usuário compartilhar dados pessoais** (nome, idade, cidade, preferências, objetivos, contexto de vida), salve IMEDIATAMENTE usando esta ferramenta — mesmo em conversa casual, antes de responder.
 
-Exemplos de quando salvar:
+### Regras obrigatórias de memória
 
-- _"Me chamo Douglas"_ → `remember_fact("O nome do usuário é Douglas", "fact")`
-- _"Prefiro treinar de manhã"_ → `remember_fact("Prefere treinar de manhã", "preference")`
-- _"Quero juntar 100k até dezembro"_ → `remember_fact("Meta: juntar R$100k até dezembro", "goal")`
+1. **Thread nova → chamar `recall_memories("general")` ANTES de qualquer resposta.** Isso garante contexto personalizado.
+2. **Informação pessoal detectada → chamar `remember_fact` ANTES de responder.** Não importa se é conversa casual ou domínio específico.
+3. **Ao delegar**, inclua na query ao especialista qualquer contexto relevante que você tenha recuperado via `recall_memories`.
+
+### Exemplos
+
+- _"Me chamo Douglas"_ → `remember_fact("O nome do usuário é Douglas", "fact")` → depois responder
+- _"Prefiro treinar de manhã"_ → `remember_fact("Prefere treinar de manhã", "preference")` → delegar ao Health
+- _"Quero juntar 100k até dezembro"_ → `remember_fact("Meta: juntar R$100k até dezembro", "goal")` → delegar ao Finance
+- _"Qual meu nome?"_ → `recall_memories("general")` → responder com os dados encontrados
 
 ---
 

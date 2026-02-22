@@ -34,6 +34,7 @@ MIGRATIONS=(
   "004:${MIGRATIONS_DIR}/004_finance_tables.sql"
   "005:${MIGRATIONS_DIR}/005_teaching_tables.sql"
   "006:${MIGRATIONS_DIR}/006_seed_data.sql"
+  "007:${MIGRATIONS_DIR}/007_fix_memories_constraint.sql"
 )
 
 # -----------------------------------------------------------------------------

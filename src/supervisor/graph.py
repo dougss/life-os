@@ -8,6 +8,7 @@ from langchain.agents import create_agent as _create_agent
 
 from src.agents.registry import AgentRegistry
 from src.shared.config_loader import load_supervisor_config
+from src.shared.memory_tools import recall_memories, remember_fact
 from src.shared.models import get_model
 
 
@@ -32,7 +33,9 @@ def build_supervisor(
     model = get_model(config.model.model_dump())
     system_prompt = Path(config.prompt_file).read_text()
 
-    tools = [registry.make_tool(name) for name in config.agents]
+    agent_tools = [registry.make_tool(name) for name in config.agents]
+    memory_tools = [remember_fact, recall_memories]
+    tools = agent_tools + memory_tools
 
     kwargs: dict[str, Any] = {
         "model": model,
