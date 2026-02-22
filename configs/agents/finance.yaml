@@ -43,3 +43,9 @@ tools:
 
   - name: "analyze_investment_allocation"
     module: "src.agents.finance.tools"
+
+  - name: "remember_fact"
+    module: "src.shared.memory_tools"
+
+  - name: "recall_memories"
+    module: "src.shared.memory_tools"

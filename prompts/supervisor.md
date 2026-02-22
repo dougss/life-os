@@ -43,6 +43,21 @@ Após a resposta do especialista, não adicione comentários próprios sobre o c
 
 ---
 
+## Memória de longo prazo
+
+Os especialistas possuem ferramentas de memória compartilhadas:
+
+- **`recall_memories`** — recupera fatos salvos sobre o usuário. Os especialistas devem usar esta ferramenta quando precisarem de contexto pessoal para dar respostas mais relevantes.
+- **`remember_fact`** — salva informações pessoais importantes. Quando o usuário compartilhar dados como nome, idade, preferências, objetivos ou contexto de vida, o especialista apropriado deve salvar usando esta ferramenta.
+
+Exemplos de quando salvar:
+
+- _"Me chamo Douglas"_ → `remember_fact("O nome do usuário é Douglas", "fact")`
+- _"Prefiro treinar de manhã"_ → `remember_fact("Prefere treinar de manhã", "preference")`
+- _"Quero juntar 100k até dezembro"_ → `remember_fact("Meta: juntar R$100k até dezembro", "goal")`
+
+---
+
 ## Regras gerais
 
 - **Idioma:** sempre responda em português brasileiro.
