@@ -14,6 +14,7 @@ def create_agent_from_config(
     tools: list[BaseTool],
     system_prompt: str,
     checkpointer: Any = None,
+    store: Any = None,
 ) -> Any:
     """Create a compiled LangGraph agent from config components.
 
@@ -22,6 +23,7 @@ def create_agent_from_config(
         tools: List of LangChain tools.
         system_prompt: System prompt string.
         checkpointer: Optional LangGraph checkpointer.
+        store: Optional LangGraph BaseStore for cross-thread memory.
 
     Returns:
         Compiled LangGraph agent.
@@ -33,4 +35,6 @@ def create_agent_from_config(
     }
     if checkpointer is not None:
         kwargs["checkpointer"] = checkpointer
+    if store is not None:
+        kwargs["store"] = store
     return create_agent(**kwargs)

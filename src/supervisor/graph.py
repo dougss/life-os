@@ -15,6 +15,7 @@ def build_supervisor(
     registry: AgentRegistry,
     config_path: Path | str = Path("configs/supervisor.yaml"),
     checkpointer: Any = None,
+    store: Any = None,
 ) -> Any:
     """Build and compile the supervisor agent.
 
@@ -22,6 +23,7 @@ def build_supervisor(
         registry: Populated AgentRegistry with at least the agent tools needed.
         config_path: Path to supervisor.yaml.
         checkpointer: Optional LangGraph checkpointer for persistence.
+        store: Optional LangGraph BaseStore for cross-thread memory.
 
     Returns:
         Compiled LangGraph supervisor agent.
@@ -39,5 +41,7 @@ def build_supervisor(
     }
     if checkpointer is not None:
         kwargs["checkpointer"] = checkpointer
+    if store is not None:
+        kwargs["store"] = store
 
     return _create_agent(**kwargs)

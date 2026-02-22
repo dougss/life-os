@@ -103,7 +103,7 @@ class TestBootstrapAgent:
 
         captured_tools: list = []
 
-        def capture(model, tools, prompt, checkpointer=None):
+        def capture(model, tools, prompt, checkpointer=None, store=None):
             captured_tools.extend(tools)
             return MagicMock()
 

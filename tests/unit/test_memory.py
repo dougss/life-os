@@ -1,7 +1,7 @@
 """Unit tests for shared/memory.py — checkpointer and memory store."""
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -75,3 +75,67 @@ class TestGetMemoryStore:
 
         store = get_memory_store()
         assert hasattr(store, "put") or hasattr(store, "search") or hasattr(store, "get")
+
+
+class TestGetAsyncCheckpointer:
+    async def test_yields_async_postgres_saver(self):
+        mock_saver = AsyncMock()
+        mock_cm = AsyncMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_saver)
+        mock_cm.__aexit__ = AsyncMock(return_value=False)
+
+        with patch(
+            "src.shared.memory.AsyncPostgresSaver.from_conn_string",
+            return_value=mock_cm,
+        ):
+            from src.shared.memory import get_async_checkpointer
+
+            async with get_async_checkpointer("postgresql://u:p@h/d") as cp:
+                assert cp is mock_saver
+
+    async def test_does_not_call_setup(self):
+        mock_saver = AsyncMock()
+        mock_cm = AsyncMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_saver)
+        mock_cm.__aexit__ = AsyncMock(return_value=False)
+
+        with patch(
+            "src.shared.memory.AsyncPostgresSaver.from_conn_string",
+            return_value=mock_cm,
+        ):
+            from src.shared.memory import get_async_checkpointer
+
+            async with get_async_checkpointer("postgresql://u:p@h/d") as cp:
+                cp.setup.assert_not_called()
+
+
+class TestGetAsyncStore:
+    async def test_yields_async_postgres_store(self):
+        mock_store = AsyncMock()
+        mock_cm = AsyncMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_store)
+        mock_cm.__aexit__ = AsyncMock(return_value=False)
+
+        with patch(
+            "src.shared.memory.AsyncPostgresStore.from_conn_string",
+            return_value=mock_cm,
+        ):
+            from src.shared.memory import get_async_store
+
+            async with get_async_store("postgresql://u:p@h/d") as store:
+                assert store is mock_store
+
+    async def test_does_not_call_setup(self):
+        mock_store = AsyncMock()
+        mock_cm = AsyncMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_store)
+        mock_cm.__aexit__ = AsyncMock(return_value=False)
+
+        with patch(
+            "src.shared.memory.AsyncPostgresStore.from_conn_string",
+            return_value=mock_cm,
+        ):
+            from src.shared.memory import get_async_store
+
+            async with get_async_store("postgresql://u:p@h/d") as store:
+                store.setup.assert_not_called()

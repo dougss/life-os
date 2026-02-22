@@ -33,6 +33,7 @@ def bootstrap_agent(
     config: AgentConfig,
     registry: AgentRegistry,
     checkpointer: Any = None,
+    store: Any = None,
 ) -> None:
     """Build an agent from config and register it in the registry.
 
@@ -54,13 +55,14 @@ def bootstrap_agent(
     except FileNotFoundError:
         logger.warning("Prompt file not found: %s", config.prompt_file)
 
-    graph = create_agent_from_config(model, tools, prompt, checkpointer)
+    graph = create_agent_from_config(model, tools, prompt, checkpointer, store=store)
     registry.register_graph(config.name, graph)
 
 
 def bootstrap_all_agents(
     registry: AgentRegistry,
     checkpointer: Any = None,
+    store: Any = None,
 ) -> list[str]:
     """Bootstrap all discovered agents.
 
@@ -73,7 +75,7 @@ def bootstrap_all_agents(
     for name in registry.list_agents():
         config = registry.get_config(name)
         try:
-            bootstrap_agent(config, registry, checkpointer)
+            bootstrap_agent(config, registry, checkpointer, store=store)
             registered.append(name)
         except Exception:
             logger.exception("Failed to bootstrap agent '%s'", name)

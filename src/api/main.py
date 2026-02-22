@@ -17,7 +17,14 @@ from pydantic import BaseModel as _BaseModel
 from src.agents.bootstrap import bootstrap_all_agents
 from src.agents.registry import AgentRegistry
 from src.shared.database import close_pool, get_pool, init_pool
-from src.shared.memory import get_checkpointer
+from src.shared.dual_write import (
+    ensure_conversation,
+    save_assistant_message,
+    save_tool_message,
+    save_user_message,
+    update_conversation_title,
+)
+from src.shared.memory import get_async_checkpointer, get_async_store, get_checkpointer
 from src.shared.settings import get_settings
 from src.supervisor.graph import build_supervisor
 
@@ -77,22 +84,40 @@ async def lifespan(app: FastAPI):
     # 1. Build registry (discover configs)
     _registry = _build_registry()
 
-    # 2. Get checkpointer (InMemorySaver in test/dev, PostgresSaver in production)
-    checkpointer = get_checkpointer(
-        settings.DATABASE_URI if settings.APP_ENV == "production" else None
-    )
-    if hasattr(checkpointer, "setup"):
-        checkpointer.setup()
+    use_postgres = settings.APP_ENV == "production"
 
-    # 3. Bootstrap all agents (resolve tools, build graphs, register)
-    registered = bootstrap_all_agents(_registry, checkpointer=None)
-    logger.info("Bootstrapped agents: %s", registered)
+    if use_postgres:
+        async with (
+            get_async_store(settings.DATABASE_URI) as store,
+            get_async_checkpointer(settings.DATABASE_URI) as checkpointer,
+        ):
+            await store.setup()
+            logger.info("AsyncPostgresStore initialized")
+            await checkpointer.setup()
+            logger.info("AsyncPostgresSaver initialized")
 
-    # 4. Build supervisor WITH checkpointer for session persistence
-    _supervisor = build_supervisor(_registry, SUPERVISOR_CONFIG, checkpointer=checkpointer)
+            # 2. Bootstrap agents with store for cross-thread memory
+            registered = bootstrap_all_agents(_registry, checkpointer=None, store=store)
+            logger.info("Bootstrapped agents: %s", registered)
 
-    yield
+            # 3. Build supervisor WITH checkpointer + store
+            _supervisor = build_supervisor(
+                _registry, SUPERVISOR_CONFIG,
+                checkpointer=checkpointer, store=store,
+            )
 
+            yield
+    else:
+        # Dev/test: in-memory persistence
+        checkpointer = get_checkpointer(None)
+        registered = bootstrap_all_agents(_registry, checkpointer=None)
+        logger.info("Bootstrapped agents (dev): %s", registered)
+
+        _supervisor = build_supervisor(_registry, SUPERVISOR_CONFIG, checkpointer=checkpointer)
+
+        yield
+
+    _supervisor = None
     await close_pool()
 
 
@@ -146,6 +171,22 @@ def create_app() -> FastAPI:
         if supervisor is None:
             raise HTTPException(status_code=503, detail="Supervisor not ready")
 
+        # Dual-write: persist user message
+        try:
+            conv_id = await ensure_conversation(request.thread_id)
+            await save_user_message(conv_id, request.message)
+            # Auto-title on first message
+            pool = get_pool()
+            row = await pool.fetchrow(
+                "SELECT message_count, title FROM conversations WHERE id = $1",
+                conv_id,
+            )
+            if row and row["message_count"] <= 1 and not row["title"]:
+                await update_conversation_title(conv_id, request.message[:80])
+        except Exception:
+            logger.warning("Dual-write (user) failed for thread %s", request.thread_id, exc_info=True)
+            conv_id = None
+
         result = await supervisor.ainvoke(
             {"messages": [{"role": "user", "content": request.message}]},
             config={"configurable": {"thread_id": request.thread_id}},
@@ -162,6 +203,14 @@ def create_app() -> FastAPI:
                 if text_parts:
                     reply = "\n".join(text_parts)
                     break
+
+        # Dual-write: persist assistant reply
+        if conv_id and reply:
+            try:
+                await save_assistant_message(conv_id, reply)
+            except Exception:
+                logger.warning("Dual-write (assistant) failed for thread %s", request.thread_id, exc_info=True)
+
         return {"reply": reply, "thread_id": request.thread_id}
 
     # ---------------------------------------------------------------------------
@@ -181,7 +230,7 @@ def create_app() -> FastAPI:
         return ""
 
     async def _stream_supervisor_response(
-        message: str, thread_id: str
+        message: str, thread_id: str, conversation_id: Any = None,
     ) -> AsyncGenerator[str, None]:
         """Yield SSE events from supervisor.astream_events()."""
         supervisor = _get_supervisor()
@@ -217,12 +266,21 @@ def create_app() -> FastAPI:
                     yield f"event: tool_call\ndata: {json.dumps(payload)}\n\n"
 
                 elif kind == "on_tool_end":
+                    tool_output = str(event["data"].get("output", ""))
                     payload = {
                         "type": "tool_result",
                         "call_id": event.get("run_id", ""),
-                        "content": str(event["data"].get("output", "")),
+                        "content": tool_output,
                     }
                     yield f"event: tool_result\ndata: {json.dumps(payload)}\n\n"
+                    # Dual-write tool message
+                    if conversation_id:
+                        try:
+                            await save_tool_message(
+                                conversation_id, event.get("name", "unknown"), tool_output,
+                            )
+                        except Exception:
+                            logger.warning("Dual-write (tool) failed", exc_info=True)
 
         except Exception as exc:
             logger.exception("Stream error for thread %s", thread_id)
@@ -232,6 +290,12 @@ def create_app() -> FastAPI:
         if full_content:
             payload = {"type": "message_complete", "content": full_content, "thread_id": thread_id}
             yield f"event: message_complete\ndata: {json.dumps(payload)}\n\n"
+            # Dual-write assistant message
+            if conversation_id:
+                try:
+                    await save_assistant_message(conversation_id, full_content)
+                except Exception:
+                    logger.warning("Dual-write (assistant stream) failed", exc_info=True)
 
         yield f"event: done\ndata: {json.dumps({'type': 'done'})}\n\n"
 
@@ -241,17 +305,17 @@ def create_app() -> FastAPI:
 
     @app.get("/api/threads")
     async def list_threads(limit: int = 20, offset: int = 0):
-        """List threads from the LangGraph checkpoints table."""
+        """List active conversations ordered by most recent activity."""
         threads: list[dict] = []
         try:
             pool = get_pool()
             rows = await pool.fetch(
                 """
-                SELECT thread_id,
-                       checkpoint->>'ts' AS last_message_at
-                FROM checkpoints
-                WHERE checkpoint_ns = ''
-                ORDER BY thread_id
+                SELECT id, langgraph_thread_id, title, message_count,
+                       updated_at, created_at
+                FROM conversations
+                WHERE status = 'active'
+                ORDER BY updated_at DESC
                 LIMIT $1 OFFSET $2
                 """,
                 limit,
@@ -259,17 +323,16 @@ def create_app() -> FastAPI:
             )
             threads = [
                 {
-                    "id": r["thread_id"],
-                    "title": None,
-                    "agent_slug": None,
-                    "message_count": 0,
-                    "last_message_at": r["last_message_at"],
-                    "created_at": r["last_message_at"],
+                    "id": str(r["langgraph_thread_id"]),
+                    "conversation_id": str(r["id"]),
+                    "title": r["title"],
+                    "message_count": r["message_count"],
+                    "last_message_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+                    "created_at": r["created_at"].isoformat() if r["created_at"] else None,
                 }
                 for r in rows
             ]
         except Exception:
-            # Pool not ready (dev/test with InMemorySaver) or table doesn't exist yet
             threads = []
 
         return {"data": threads, "total": len(threads), "limit": limit, "offset": offset}
@@ -285,7 +348,15 @@ def create_app() -> FastAPI:
 
     @app.delete("/api/threads/{thread_id}", status_code=204)
     async def delete_thread(thread_id: str):
-        """Soft-delete a thread (no-op until conversations table is dual-written in Phase 6)."""
+        """Soft-delete (archive) a conversation by its langgraph_thread_id."""
+        try:
+            pool = get_pool()
+            await pool.execute(
+                "UPDATE conversations SET status = 'archived' WHERE langgraph_thread_id = $1",
+                thread_id,
+            )
+        except Exception:
+            logger.warning("Failed to archive thread %s", thread_id, exc_info=True)
         return None
 
     @app.post("/api/chat/stream")
@@ -294,8 +365,23 @@ def create_app() -> FastAPI:
         if supervisor is None:
             raise HTTPException(status_code=503, detail="Supervisor not ready")
 
+        # Dual-write: persist user message before streaming
+        conv_id = None
+        try:
+            conv_id = await ensure_conversation(request.thread_id)
+            await save_user_message(conv_id, request.message)
+            pool = get_pool()
+            row = await pool.fetchrow(
+                "SELECT message_count, title FROM conversations WHERE id = $1",
+                conv_id,
+            )
+            if row and row["message_count"] <= 1 and not row["title"]:
+                await update_conversation_title(conv_id, request.message[:80])
+        except Exception:
+            logger.warning("Dual-write (stream user) failed for thread %s", request.thread_id, exc_info=True)
+
         return StreamingResponse(
-            _stream_supervisor_response(request.message, request.thread_id),
+            _stream_supervisor_response(request.message, request.thread_id, conversation_id=conv_id),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
