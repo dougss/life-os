@@ -144,7 +144,9 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[
             "http://localhost:3000",       # Next.js dev
-            "http://mac-mini.local:3000",  # Mac Mini LAN
+            "http://mac-mini.local:3000",  # Mac Mini LAN (dev)
+            "http://localhost",            # Nginx prod
+            "http://mac-mini.local",       # Nginx prod LAN
         ],
         allow_credentials=True,
         allow_methods=["*"],

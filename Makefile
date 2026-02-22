@@ -9,6 +9,7 @@
 SHELL        := /bin/bash
 COMPOSE_FILE := docker/docker-compose.yml
 COMPOSE      := docker compose -f $(COMPOSE_FILE) --env-file .env
+COMPOSE_PROD := docker compose -f $(COMPOSE_FILE) -f docker/docker-compose.prod.yml --env-file .env
 
 # Carrega .env para substituição em targets que constroem DATABASE_URI
 -include .env
@@ -20,7 +21,8 @@ COMPOSE      := docker compose -f $(COMPOSE_FILE) --env-file .env
         db-migrate db-shell db-reset \
         install-dev test test-unit test-int \
         run lint format \
-        setup clean status health
+        setup clean status health \
+        prod-up prod-down prod-logs prod-restart
 
 # =============================================================================
 # Help — gerado automaticamente a partir dos comentários ##
@@ -147,3 +149,16 @@ status: ## Exibe status e health checks dos containers
 	  life-os-db life-os-redis 2>/dev/null \
 	  || echo "(containers não encontrados — rode 'make up' primeiro)"
 	@echo ""
+
+##@ Produção
+
+prod-up: ## Sobe TODOS os serviços (postgres + redis + backend + frontend + nginx)
+	$(COMPOSE_PROD) up -d --build
+
+prod-down: ## Para todos os serviços de produção
+	$(COMPOSE_PROD) down
+
+prod-logs: ## Logs de todos os serviços de produção
+	$(COMPOSE_PROD) logs -f
+
+prod-restart: prod-down prod-up ## Restart completo de produção
