@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    LANGSMITH_API_KEY: str = ""
+    LANGSMITH_TRACING: str = ""
+    LANGSMITH_PROJECT: str = "life-os"
 
 
 _settings: Settings | None = None

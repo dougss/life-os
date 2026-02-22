@@ -64,6 +64,14 @@ async def lifespan(app: FastAPI):
     if settings.OPENAI_API_KEY:
         os.environ.setdefault("OPENAI_API_KEY", settings.OPENAI_API_KEY)
 
+    if settings.LANGSMITH_API_KEY:
+        os.environ.setdefault("LANGSMITH_API_KEY", settings.LANGSMITH_API_KEY)
+        os.environ.setdefault("LANGSMITH_TRACING", settings.LANGSMITH_TRACING or "true")
+        os.environ.setdefault("LANGSMITH_PROJECT", settings.LANGSMITH_PROJECT)
+        logger.info("LangSmith tracing enabled — project: %s", settings.LANGSMITH_PROJECT)
+    else:
+        logger.info("LangSmith tracing disabled (no LANGSMITH_API_KEY)")
+
     await init_pool(settings.DATABASE_URI)
 
     # 1. Build registry (discover configs)
