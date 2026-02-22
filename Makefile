@@ -22,7 +22,8 @@ COMPOSE_PROD := docker compose -f $(COMPOSE_FILE) -f docker/docker-compose.prod.
         install-dev test test-unit test-int \
         run lint format \
         setup clean status health \
-        prod-up prod-down prod-logs prod-restart
+        prod-up prod-down prod-logs prod-restart \
+        backup restore
 
 # =============================================================================
 # Help — gerado automaticamente a partir dos comentários ##
@@ -162,3 +163,14 @@ prod-logs: ## Logs de todos os serviços de produção
 	$(COMPOSE_PROD) logs -f
 
 prod-restart: prod-down prod-up ## Restart completo de produção
+
+##@ Backup
+
+backup: ## Faz backup do PostgreSQL (backups/life_os_*.sql.gz)
+	@bash docker/scripts/backup.sh
+
+restore: ## Restaura backup (uso: make restore FILE=backups/life_os_xxx.sql.gz)
+	@if [ -z "$(FILE)" ]; then echo "Uso: make restore FILE=backups/xxx.sql.gz"; exit 1; fi; \
+	echo "Restaurando $(FILE)..."; \
+	gunzip -c "$(FILE)" | docker exec -i life-os-db psql -U "$${POSTGRES_USER:-life_os}" -d "$${POSTGRES_DB:-life_os}"; \
+	echo "✓ Restauração completa."
