@@ -1,5 +1,4 @@
-import { Assistant } from "@/app/assistant";
-import { Sidebar } from "@/components/sidebar/Sidebar";
+import { ChatLayout } from "@/components/chat/ChatLayout";
 
 interface ChatPageProps {
   params: Promise<{ threadId: string }>;
@@ -8,12 +7,5 @@ interface ChatPageProps {
 export default async function ChatPage({ params }: ChatPageProps) {
   const { threadId } = await params;
 
-  return (
-    <>
-      <Sidebar />
-      <main className="flex-1">
-        <Assistant threadId={threadId} />
-      </main>
-    </>
-  );
+  return <ChatLayout threadId={threadId} />;
 }

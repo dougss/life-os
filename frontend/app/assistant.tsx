@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AssistantRuntimeProvider,
   useLocalRuntime,
@@ -15,10 +16,7 @@ import type {
 import { fetchMessages, streamChat, resumeChat } from "@/lib/chatApi";
 import type { SSEEvent, ThreadMessage } from "@/lib/chatApi";
 import { Thread } from "@/components/assistant-ui/thread";
-import {
-  useInterruptStore,
-  type InterruptDecision,
-} from "@/store/interrupt";
+import { useInterruptStore, type InterruptDecision } from "@/store/interrupt";
 
 function waitForDecision(
   threadId: string,
@@ -61,10 +59,7 @@ async function* processStream(
       case "message_chunk":
         fullText += event.content || "";
         yield {
-          content: [
-            { type: "text" as const, text: fullText },
-            ...toolCalls,
-          ],
+          content: [{ type: "text" as const, text: fullText }, ...toolCalls],
         };
         break;
 
@@ -80,25 +75,17 @@ async function* processStream(
           argsText: JSON.stringify(event.tool_input || {}),
         });
         yield {
-          content: [
-            { type: "text" as const, text: fullText },
-            ...toolCalls,
-          ],
+          content: [{ type: "text" as const, text: fullText }, ...toolCalls],
         };
         break;
 
       case "tool_result": {
-        const idx = toolCalls.findIndex(
-          (t) => t.toolCallId === event.call_id,
-        );
+        const idx = toolCalls.findIndex((t) => t.toolCallId === event.call_id);
         if (idx !== -1) {
           toolCalls[idx] = { ...toolCalls[idx], result: event.content };
         }
         yield {
-          content: [
-            { type: "text" as const, text: fullText },
-            ...toolCalls,
-          ],
+          content: [{ type: "text" as const, text: fullText }, ...toolCalls],
         };
         break;
       }
@@ -133,7 +120,10 @@ async function* processStream(
   return { fullText, toolCalls, interrupt };
 }
 
-function createAdapter(threadId: string): ChatModelAdapter {
+function createAdapter(
+  threadId: string,
+  onComplete?: () => void,
+): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }): AsyncGenerator<ChatModelRunResult> {
       const lastMessage = messages[messages.length - 1];
@@ -181,6 +171,8 @@ function createAdapter(threadId: string): ChatModelAdapter {
         interrupt = resumeResult.value.interrupt;
       }
 
+      onComplete?.();
+
       return {
         content: [{ type: "text" as const, text: fullText }, ...toolCalls],
       };
@@ -203,7 +195,17 @@ interface AssistantProps {
 }
 
 export function Assistant({ threadId }: AssistantProps) {
-  const adapter = useMemo(() => createAdapter(threadId), [threadId]);
+  const queryClient = useQueryClient();
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
+
+  const adapter = useMemo(
+    () =>
+      createAdapter(threadId, () => {
+        queryClientRef.current.invalidateQueries({ queryKey: ["threads"] });
+      }),
+    [threadId],
+  );
 
   const historyAdapter = useMemo<ThreadHistoryAdapter>(
     () => ({
