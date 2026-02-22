@@ -413,6 +413,7 @@ langgraph dev
 - [x] **Fase 7** — Dual-write + memória cross-agent + threads API ✅ v0.7.0
 - [x] **Fase 8** — Docker production deploy (backend + frontend + nginx) ✅ v0.8.0
 - [x] **Fase 9** — HITL + Error Handling Middleware ✅ v0.9.0
+- [x] **Fase 10** — Frontend polish (markdown, mobile, welcome) ✅ v1.0.0
 
 ---
 
