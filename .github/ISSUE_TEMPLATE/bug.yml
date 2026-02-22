@@ -1,0 +1,85 @@
+name: "🐛 Bug"
+description: "Algo não funciona como esperado"
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "Descrição do Bug"
+      description: "O que aconteceu? O que deveria ter acontecido?"
+      placeholder: |
+        **O que aconteceu:** Ao enviar mensagem sobre nutrição, o stream retorna erro X.
+        **Esperado:** A resposta deveria ser entregue normalmente via SSE.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Passos para Reproduzir"
+      description: "Como reproduzir o bug de forma consistente?"
+      placeholder: |
+        1. Abrir thread existente
+        2. Enviar mensagem "registra meu almoço..."
+        3. Observar erro no stream SSE
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Evidências"
+      description: "Logs, screenshots, stack traces, curl commands."
+      placeholder: |
+        ```
+        ERROR: column "logged_at" does not exist
+        ```
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: root_cause_hypothesis
+    attributes:
+      label: "Hipótese de Causa (se houver)"
+      description: "O que você ACHA que pode estar causando. O investigator vai confirmar."
+      placeholder: "Possível migration não executada ou query apontando para coluna errada."
+    validations:
+      required: false
+
+  - type: textarea
+    id: affected_files
+    attributes:
+      label: "Arquivos Provavelmente Afetados"
+      description: "Onde o bug provavelmente mora?"
+      placeholder: |
+        - `src/agents/health_fitness/tools.py`
+        - `migrations/003_health_fitness_tables.sql`
+    validations:
+      required: false
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: "Severidade"
+      options:
+        - "S0 — Sistema inutilizável"
+        - "S1 — Feature principal quebrada"
+        - "S2 — Feature secundária quebrada"
+        - "S3 — Inconveniência menor"
+        - "S4 — Cosmético"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: "Frequência"
+      options:
+        - "Sempre (100%)"
+        - "Frequente (>50%)"
+        - "Intermitente (10-50%)"
+        - "Raro (<10%)"
+        - "Único (aconteceu 1x)"
+    validations:
+      required: true

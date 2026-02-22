@@ -1,0 +1,43 @@
+name: "💡 Ideia"
+description: "Ideia para o futuro — ainda não refinada"
+labels: ["idea", "backlog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Ideia
+        Capture a ideia aqui. Não precisa ser detalhada — quando for promovida a Feature, será refinada.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Descrição da Ideia"
+      description: "O que você quer que o sistema faça? Qual o valor?"
+      placeholder: "Seria legal se o sistema pudesse..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: "Agente Relacionado"
+      options:
+        - "Supervisor / Core"
+        - "Life Purpose"
+        - "Health & Fitness"
+        - "Finance"
+        - "Teaching"
+        - "Frontend / UI"
+        - "Infra / DevOps"
+        - "Novo agente"
+    validations:
+      required: true
+
+  - type: textarea
+    id: inspiration
+    attributes:
+      label: "Referência / Inspiração"
+      description: "Links, apps, screenshots, conversas que inspiraram a ideia."
+      placeholder: "Vi isso no app X, li sobre isso em..."
+    validations:
+      required: false

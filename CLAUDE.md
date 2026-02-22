@@ -417,6 +417,32 @@ langgraph dev
 
 ---
 
+## 📋 Task Management
+
+### Issue Templates
+Toda task (feature, bug, ideia) DEVE ser criada como GitHub Issue usando os templates em `.github/ISSUE_TEMPLATE/`. Nunca criar issues sem template.
+
+### Workflow
+```
+Ideia crua → task-creator agent analisa → Issue documentada → Board (Backlog → Ready → In Progress → Done)
+```
+
+### Criando tasks
+- **Via Claude Code:** `Use the task-creator agent to create a task for: [descrição]`
+- O task-creator lê o CLAUDE.md, pesquisa arquivos afetados, e cria a issue com todos os campos preenchidos.
+- Issues só saem de `backlog` para `ready` quando todos os campos obrigatórios estão completos.
+
+### Labels
+Configuradas via `.github/scripts/setup-labels.sh`. Categorias: Type, Priority (P0-P4), Complexity (XS-XL), Status, Agent/Area.
+
+### Executando tasks
+Antes de implementar qualquer issue:
+1. Ler a issue completa no GitHub
+2. Usar o `bugfix` agent (para bugs) ou seguir o plano da issue (para features)
+3. Referenciar a issue no commit: `fixes #42` ou `ref #42`
+
+---
+
 ## ⚠️ Regras para o Claude Code
 
 1. **Sempre ler este CLAUDE.md antes de qualquer tarefa**

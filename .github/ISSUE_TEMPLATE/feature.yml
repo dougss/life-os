@@ -1,0 +1,115 @@
+name: "🚀 Feature"
+description: "Nova funcionalidade ou melhoria significativa"
+labels: ["feature", "backlog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Feature Request
+        Preencha todos os campos obrigatórios. Quanto mais contexto, melhor a execução.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "Contexto"
+      description: "Por que essa feature é necessária? Qual problema resolve?"
+      placeholder: "Hoje o sistema não faz X, e o usuário precisa de Y porque..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: requirements
+    attributes:
+      label: "Requisitos"
+      description: "O que DEVE ser implementado. Seja específico."
+      placeholder: |
+        1. O sistema deve...
+        2. Quando o usuário...
+        3. O resultado esperado é...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: "Critérios de Aceite"
+      description: "Como validar que a feature está completa e correta?"
+      placeholder: |
+        - [ ] Dado X, quando Y, então Z
+        - [ ] O teste unitário X passa
+        - [ ] A API retorna status 200 com payload contendo...
+    validations:
+      required: true
+
+  - type: textarea
+    id: affected_files
+    attributes:
+      label: "Arquivos Afetados"
+      description: "Quais arquivos/módulos precisam ser criados ou alterados?"
+      placeholder: |
+        - `src/agents/health_fitness/tools.py` — Novo tool `log_meal`
+        - `migrations/006_xxx.sql` — Nova tabela ou coluna
+        - `configs/agents/health_fitness.yaml` — Registrar nova tool
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: "Testes Esperados"
+      description: "Quais testes devem ser escritos ANTES da implementação (TDD)?"
+      placeholder: |
+        - `tests/unit/test_log_meal.py::test_log_meal_saves_to_db`
+        - `tests/unit/test_log_meal.py::test_log_meal_validates_calories`
+        - `tests/integration/test_health_agent_routes_meal_query`
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Prioridade"
+      options:
+        - "P0 — Crítico (bloqueia uso)"
+        - "P1 — Alto (próximo sprint)"
+        - "P2 — Médio (backlog ativo)"
+        - "P3 — Baixo (nice to have)"
+        - "P4 — Ideia futura"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: complexity
+    attributes:
+      label: "Complexidade Estimada"
+      options:
+        - "XS — < 1h (config, texto, tweak)"
+        - "S — 1-3h (tool nova, endpoint simples)"
+        - "M — 3-8h (feature com migration + tests)"
+        - "L — 1-2 dias (feature cross-agent)"
+        - "XL — 3+ dias (arquitetura nova)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: "Dependências"
+      description: "Issues que devem ser resolvidas ANTES desta. Packages novos necessários."
+      placeholder: |
+        - Depende de #42 (migration de tabela X)
+        - Nenhuma dependência externa nova
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Notas para o Executor"
+      description: "Contexto extra, decisões técnicas, armadilhas conhecidas, links úteis."
+      placeholder: |
+        - Seguir padrão de `src/agents/life_purpose/tools.py` como referência
+        - NÃO usar library X (ver ADR-003)
+        - Referência: https://...
+    validations:
+      required: false
