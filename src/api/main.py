@@ -118,8 +118,8 @@ async def lifespan(app: FastAPI):
             await checkpointer.setup()
             logger.info("AsyncPostgresSaver initialized")
 
-            # 2. Bootstrap agents with store for cross-thread memory
-            registered = bootstrap_all_agents(_registry, checkpointer=None, store=store)
+            # 2. Bootstrap agents with checkpointer (needed for HITL) + store
+            registered = bootstrap_all_agents(_registry, checkpointer=checkpointer, store=store)
             logger.info("Bootstrapped agents: %s", registered)
 
             # 3. Build supervisor WITH checkpointer + store
@@ -132,7 +132,7 @@ async def lifespan(app: FastAPI):
     else:
         # Dev/test: in-memory persistence
         checkpointer = get_checkpointer(None)
-        registered = bootstrap_all_agents(_registry, checkpointer=None)
+        registered = bootstrap_all_agents(_registry, checkpointer=checkpointer)
         logger.info("Bootstrapped agents (dev): %s", registered)
 
         _supervisor = build_supervisor(_registry, SUPERVISOR_CONFIG, checkpointer=checkpointer)
