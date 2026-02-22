@@ -9,6 +9,7 @@ from typing import Any
 from src.agents.base import create_agent_from_config
 from src.agents.registry import AgentRegistry
 from src.shared.config_loader import AgentConfig, ToolRef
+from src.shared.hitl import create_hitl_middleware
 from src.shared.models import get_model
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,10 @@ def bootstrap_agent(
     except FileNotFoundError:
         logger.warning("Prompt file not found: %s", config.prompt_file)
 
-    graph = create_agent_from_config(model, tools, prompt, checkpointer, store=store)
+    middleware = [create_hitl_middleware()]
+    graph = create_agent_from_config(
+        model, tools, prompt, checkpointer, store=store, middleware=middleware,
+    )
     registry.register_graph(config.name, graph)
 
 

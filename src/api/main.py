@@ -37,6 +37,12 @@ class ChatRequest(_BaseModel):
     thread_id: str = "default"
 
 
+class ResumeRequest(_BaseModel):
+    thread_id: str
+    decision: str  # "approve" | "reject" | "edit"
+    edited_args: dict | None = None
+
+
 class CreateThreadRequest(_BaseModel):
     thread_id: str | None = None
 
@@ -257,27 +263,25 @@ def create_app() -> FastAPI:
             )
         return ""
 
-    async def _stream_supervisor_response(
-        message: str, thread_id: str, conversation_id: Any = None,
+    async def _process_stream_events(
+        supervisor: Any,
+        stream_input: Any,
+        thread_id: str,
+        conversation_id: Any = None,
     ) -> AsyncGenerator[str, None]:
-        """Yield SSE events from supervisor.astream_events()."""
-        supervisor = _get_supervisor()
-        full_content = ""
+        """Yield SSE events from supervisor.astream_events().
 
-        # Inject stored memories as system context
-        input_messages: list[dict[str, str]] = []
-        memory_ctx = await _get_memory_context()
-        if memory_ctx:
-            input_messages.append({
-                "role": "system",
-                "content": f"Memórias do usuário (recuperadas automaticamente):\n{memory_ctx}",
-            })
-        input_messages.append({"role": "user", "content": message})
+        Shared between the initial stream and resume stream. After the
+        event loop completes, checks for pending interrupts (HITL) and
+        emits ``interrupt_request`` instead of ``done`` when found.
+        """
+        config = {"configurable": {"thread_id": thread_id}}
+        full_content = ""
 
         try:
             async for event in supervisor.astream_events(
-                {"messages": input_messages},
-                config={"configurable": {"thread_id": thread_id}},
+                stream_input,
+                config=config,
                 version="v2",
             ):
                 kind = event["event"]
@@ -325,6 +329,33 @@ def create_app() -> FastAPI:
             payload = {"type": "error", "error": "agent_error", "message": str(exc)}
             yield f"event: error\ndata: {json.dumps(payload)}\n\n"
 
+        # Check for pending HITL interrupts
+        has_interrupt = False
+        try:
+            state = await supervisor.aget_state(config)
+            if state and state.next:
+                for task in state.tasks:
+                    if hasattr(task, "interrupts") and task.interrupts:
+                        for intr in task.interrupts:
+                            hitl_data = intr.value
+                            actions = hitl_data.get("action_requests", [])
+                            for action in actions:
+                                payload = {
+                                    "type": "interrupt_request",
+                                    "thread_id": thread_id,
+                                    "interrupt_id": intr.id,
+                                    "tool_name": action.get("name", "unknown"),
+                                    "tool_args": action.get("args", {}),
+                                    "description": action.get("description", ""),
+                                }
+                                yield f"event: interrupt_request\ndata: {json.dumps(payload)}\n\n"
+                                has_interrupt = True
+        except Exception:
+            logger.warning("Failed to check interrupt state for thread %s", thread_id, exc_info=True)
+
+        if has_interrupt:
+            return
+
         if full_content:
             payload = {"type": "message_complete", "content": full_content, "thread_id": thread_id}
             yield f"event: message_complete\ndata: {json.dumps(payload)}\n\n"
@@ -336,6 +367,27 @@ def create_app() -> FastAPI:
                     logger.warning("Dual-write (assistant stream) failed", exc_info=True)
 
         yield f"event: done\ndata: {json.dumps({'type': 'done'})}\n\n"
+
+    async def _stream_supervisor_response(
+        message: str, thread_id: str, conversation_id: Any = None,
+    ) -> AsyncGenerator[str, None]:
+        """Yield SSE events for a new user message."""
+        supervisor = _get_supervisor()
+
+        # Inject stored memories as system context
+        input_messages: list[dict[str, str]] = []
+        memory_ctx = await _get_memory_context()
+        if memory_ctx:
+            input_messages.append({
+                "role": "system",
+                "content": f"Memórias do usuário (recuperadas automaticamente):\n{memory_ctx}",
+            })
+        input_messages.append({"role": "user", "content": message})
+
+        async for sse in _process_stream_events(
+            supervisor, {"messages": input_messages}, thread_id, conversation_id,
+        ):
+            yield sse
 
     # ---------------------------------------------------------------------------
     # Threads
@@ -475,6 +527,49 @@ def create_app() -> FastAPI:
 
         return StreamingResponse(
             _stream_supervisor_response(request.message, request.thread_id, conversation_id=conv_id),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Thread-ID": request.thread_id,
+            },
+        )
+
+    # ---------------------------------------------------------------------------
+    # Chat — resume after HITL interrupt
+    # ---------------------------------------------------------------------------
+
+    @app.post("/api/chat/resume")
+    async def resume_chat(request: ResumeRequest):
+        """Resume a paused graph after a HITL interrupt decision."""
+        from langgraph.types import Command
+
+        supervisor = _get_supervisor()
+        if supervisor is None:
+            raise HTTPException(status_code=503, detail="Supervisor not ready")
+
+        if request.decision == "approve":
+            decision = {"type": "approve"}
+        elif request.decision == "edit":
+            decision = {"type": "edit", "args": request.edited_args or {}}
+        else:
+            decision = {"type": "reject"}
+
+        resume_value = {"decisions": [decision]}
+
+        conv_id = None
+        try:
+            conv_id = await ensure_conversation(request.thread_id)
+        except Exception:
+            logger.warning("Dual-write (resume) failed for thread %s", request.thread_id, exc_info=True)
+
+        return StreamingResponse(
+            _process_stream_events(
+                supervisor,
+                Command(resume=resume_value),
+                request.thread_id,
+                conversation_id=conv_id,
+            ),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
