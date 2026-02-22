@@ -53,8 +53,21 @@ class AgentRegistry:
         agent_config = self._configs[name]
         graph = self._graphs.get(name)
 
+        def _extract_reply(messages: list) -> str:
+            if not messages:
+                return ""
+            for msg in reversed(messages):
+                content = getattr(msg, "content", "")
+                if isinstance(content, str) and content.strip():
+                    return content
+                if isinstance(content, list):
+                    texts = [p["text"] for p in content if isinstance(p, dict) and p.get("type") == "text" and p.get("text", "").strip()]
+                    if texts:
+                        return "\n".join(texts)
+            return f"Agent '{name}' executed tools but returned no text response."
+
         def _invoke(query: str, config: RunnableConfig) -> str:
-            """Delegate a user query to this specialized agent."""
+            """Delegate a user query to this specialized agent (sync)."""
             if graph is None:
                 return f"Agent '{name}' is not implemented yet."
 
@@ -66,25 +79,32 @@ class AgentRegistry:
                     {"messages": [{"role": "user", "content": query}]},
                     config={"configurable": {"thread_id": sub_thread}},
                 )
-                messages = result.get("messages", [])
-                if not messages:
-                    return ""
-                # Scan from the end for the first message with non-empty text content.
-                for msg in reversed(messages):
-                    content = getattr(msg, "content", "")
-                    if isinstance(content, str) and content.strip():
-                        return content
-                    if isinstance(content, list):
-                        texts = [p["text"] for p in content if isinstance(p, dict) and p.get("type") == "text" and p.get("text", "").strip()]
-                        if texts:
-                            return "\n".join(texts)
-                return f"Agent '{name}' executed tools but returned no text response."
+                return _extract_reply(result.get("messages", []))
+            except Exception as exc:
+                logger.error("Agent '%s' failed: %s", name, exc)
+                return f"Error in agent '{name}': {str(exc)}"
+
+        async def _ainvoke(query: str, config: RunnableConfig) -> str:
+            """Delegate a user query to this specialized agent (async)."""
+            if graph is None:
+                return f"Agent '{name}' is not implemented yet."
+
+            parent_thread = config.get("configurable", {}).get("thread_id", "default")
+            sub_thread = f"{parent_thread}:{name}"
+
+            try:
+                result = await graph.ainvoke(
+                    {"messages": [{"role": "user", "content": query}]},
+                    config={"configurable": {"thread_id": sub_thread}},
+                )
+                return _extract_reply(result.get("messages", []))
             except Exception as exc:
                 logger.error("Agent '%s' failed: %s", name, exc)
                 return f"Error in agent '{name}': {str(exc)}"
 
         return StructuredTool.from_function(
             func=_invoke,
+            coroutine=_ainvoke,
             name=name,
             description=agent_config.description or f"Delegate to the {agent_config.display_name or name} agent.",
         )

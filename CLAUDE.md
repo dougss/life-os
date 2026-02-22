@@ -406,10 +406,10 @@ langgraph dev
 - [x] **Fase 0** — Planejamento e arquitetura (documento de arquitetura)
 - [x] **Fase 1** — Documentação (ADRs, C4, specs, schema SQL, CLAUDE.md)
 - [x] **Fase 2** — Infra (Docker Compose, migrations, health checks) ✅ v0.2.0
-- [ ] **Fase 3** — Backend core (model factory, registry, supervisor, memory, API, tests) ← ESTAMOS AQUI
-- [ ] **Fase 4** — Primeiro agente completo (Life Purpose) com TDD
-- [ ] **Fase 5** — Frontend (Next.js + assistant-ui + streaming)
-- [ ] **Fase 6** — Demais agentes (Health, Finance, Teaching)
+- [x] **Fase 3** — Backend core (model factory, registry, supervisor, memory, API, tests) ✅ v0.3.0
+- [x] **Fase 4** — Primeiro agente completo (Life Purpose) com TDD ✅ v0.4.0
+- [x] **Fase 5** — Frontend (Next.js + assistant-ui + streaming) ✅ v0.5.0
+- [x] **Fase 6** — Demais agentes (Health, Finance, Teaching) ✅ v0.6.0
 
 ---
 
