@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useChat } from "@/hooks/useChat";
+import { useInterruptStore } from "@/store/interrupt";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ interface ChatPanelProps {
 
 export function ChatPanel({ threadId }: ChatPanelProps) {
   const { messages, isStreaming, error, sendMessage } = useChat(threadId);
+  const pending = useInterruptStore((s) => s.pending);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -45,7 +47,12 @@ export function ChatPanel({ threadId }: ChatPanelProps) {
             </div>
           </div>
         ))}
-        {isStreaming && (
+        {pending && (
+          <div className="animate-pulse text-sm text-amber-500">
+            Aguardando confirmacao...
+          </div>
+        )}
+        {isStreaming && !pending && (
           <div className="animate-pulse text-sm text-muted-foreground">
             Pensando...
           </div>

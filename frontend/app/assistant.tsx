@@ -12,9 +12,126 @@ import type {
   ThreadHistoryAdapter,
   ToolCallMessagePart,
 } from "@assistant-ui/react";
-import { fetchMessages, streamChat } from "@/lib/chatApi";
+import { fetchMessages, streamChat, resumeChat } from "@/lib/chatApi";
+import type { SSEEvent, ThreadMessage } from "@/lib/chatApi";
 import { Thread } from "@/components/assistant-ui/thread";
-import type { ThreadMessage } from "@/lib/chatApi";
+import {
+  useInterruptStore,
+  type InterruptDecision,
+} from "@/store/interrupt";
+
+function waitForDecision(
+  threadId: string,
+  interrupt: SSEEvent,
+): Promise<InterruptDecision> {
+  return new Promise<InterruptDecision>((resolve) => {
+    useInterruptStore.getState().setPending(
+      {
+        threadId,
+        interruptId: interrupt.interrupt_id || "",
+        toolName: interrupt.tool_name || "unknown",
+        toolArgs: (interrupt.tool_args || {}) as Record<string, unknown>,
+        description: interrupt.description || "",
+      },
+      resolve,
+    );
+  });
+}
+
+interface ProcessResult {
+  fullText: string;
+  toolCalls: ToolCallMessagePart[];
+  interrupt: SSEEvent | null;
+}
+
+async function* processStream(
+  stream: AsyncGenerator<SSEEvent>,
+  initialText: string,
+  initialToolCalls: ToolCallMessagePart[],
+  abortSignal?: AbortSignal,
+): AsyncGenerator<ChatModelRunResult, ProcessResult> {
+  let fullText = initialText;
+  const toolCalls = [...initialToolCalls];
+  let interrupt: SSEEvent | null = null;
+
+  for await (const event of stream) {
+    if (abortSignal?.aborted) break;
+
+    switch (event.type) {
+      case "message_chunk":
+        fullText += event.content || "";
+        yield {
+          content: [
+            { type: "text" as const, text: fullText },
+            ...toolCalls,
+          ],
+        };
+        break;
+
+      case "tool_call":
+        toolCalls.push({
+          type: "tool-call" as const,
+          toolCallId: event.call_id || crypto.randomUUID(),
+          toolName: event.tool_name || "unknown",
+          args: (typeof event.tool_input === "object" &&
+          event.tool_input !== null
+            ? event.tool_input
+            : {}) as ToolCallMessagePart["args"],
+          argsText: JSON.stringify(event.tool_input || {}),
+        });
+        yield {
+          content: [
+            { type: "text" as const, text: fullText },
+            ...toolCalls,
+          ],
+        };
+        break;
+
+      case "tool_result": {
+        const idx = toolCalls.findIndex(
+          (t) => t.toolCallId === event.call_id,
+        );
+        if (idx !== -1) {
+          toolCalls[idx] = { ...toolCalls[idx], result: event.content };
+        }
+        yield {
+          content: [
+            { type: "text" as const, text: fullText },
+            ...toolCalls,
+          ],
+        };
+        break;
+      }
+
+      case "interrupt_request":
+        interrupt = event;
+        break;
+
+      case "error":
+        yield {
+          content: [
+            {
+              type: "text" as const,
+              text:
+                fullText +
+                `\n\n**Erro:** ${event.message || "Erro desconhecido"}`,
+            },
+            ...toolCalls,
+          ],
+          status: {
+            type: "incomplete" as const,
+            reason: "error" as const,
+          },
+        };
+        break;
+
+      case "done":
+        break;
+    }
+  }
+
+  return { fullText, toolCalls, interrupt };
+}
 
 function createAdapter(threadId: string): ChatModelAdapter {
   return {
@@ -28,79 +145,40 @@ function createAdapter(threadId: string): ChatModelAdapter {
       const userText = textParts.map((p) => p.text).join("\n");
       if (!userText) return;
 
-      let fullText = "";
-      const toolCalls: ToolCallMessagePart[] = [];
+      const gen = processStream(
+        streamChat(userText, threadId),
+        "",
+        [],
+        abortSignal,
+      );
 
-      for await (const event of streamChat(userText, threadId)) {
-        if (abortSignal?.aborted) break;
+      let result = await gen.next();
+      while (!result.done) {
+        yield result.value;
+        result = await gen.next();
+      }
 
-        switch (event.type) {
-          case "message_chunk":
-            fullText += event.content || "";
-            yield {
-              content: [
-                { type: "text" as const, text: fullText },
-                ...toolCalls,
-              ],
-            };
-            break;
+      let { fullText, toolCalls, interrupt } = result.value;
 
-          case "tool_call":
-            toolCalls.push({
-              type: "tool-call" as const,
-              toolCallId: event.call_id || crypto.randomUUID(),
-              toolName: event.tool_name || "unknown",
-              args: (typeof event.tool_input === "object" &&
-              event.tool_input !== null
-                ? event.tool_input
-                : {}) as ToolCallMessagePart["args"],
-              argsText: JSON.stringify(event.tool_input || {}),
-            });
-            yield {
-              content: [
-                { type: "text" as const, text: fullText },
-                ...toolCalls,
-              ],
-            };
-            break;
+      while (interrupt) {
+        const decision = await waitForDecision(threadId, interrupt);
 
-          case "tool_result": {
-            const idx = toolCalls.findIndex(
-              (t) => t.toolCallId === event.call_id,
-            );
-            if (idx !== -1) {
-              toolCalls[idx] = { ...toolCalls[idx], result: event.content };
-            }
-            yield {
-              content: [
-                { type: "text" as const, text: fullText },
-                ...toolCalls,
-              ],
-            };
-            break;
-          }
+        const resumeGen = processStream(
+          resumeChat(threadId, decision.decision, decision.editedArgs),
+          fullText,
+          toolCalls,
+          abortSignal,
+        );
 
-          case "error":
-            yield {
-              content: [
-                {
-                  type: "text" as const,
-                  text:
-                    fullText +
-                    `\n\n**Erro:** ${event.message || "Erro desconhecido"}`,
-                },
-                ...toolCalls,
-              ],
-              status: {
-                type: "incomplete" as const,
-                reason: "error" as const,
-              },
-            };
-            break;
-
-          case "done":
-            break;
+        let resumeResult = await resumeGen.next();
+        while (!resumeResult.done) {
+          yield resumeResult.value;
+          resumeResult = await resumeGen.next();
         }
+
+        fullText = resumeResult.value.fullText;
+        toolCalls = resumeResult.value.toolCalls;
+        interrupt = resumeResult.value.interrupt;
       }
 
       return {
