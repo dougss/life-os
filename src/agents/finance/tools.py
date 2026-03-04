@@ -9,7 +9,7 @@ from decimal import Decimal
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
-from src.shared.tools import safe_tool_call
+from src.shared.tools import parse_date, safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ async def log_transaction(
             return f"Categoria não encontrada: '{category_name}'. Verifique o nome e tente novamente."
         category_id, canonical_category = cat
 
-    tx_date = date or datetime.now().strftime("%Y-%m-%d")
+    tx_date = parse_date(date) if date else datetime.now().date()
 
     row = await pool.fetchrow(
         """
@@ -417,7 +417,7 @@ async def create_financial_goal(
         title,
         target_amount,
         current_amount,
-        target_date,
+        parse_date(target_date),
         priority,
         strategy,
     )

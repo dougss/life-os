@@ -379,7 +379,7 @@ async def get_user_goals(user_id: str) -> list[dict]:
 ## 🚀 Comandos Úteis
 
 ```bash
-# Subir infra
+# Subir infra (dev local)
 docker compose -f docker/docker-compose.yml up -d postgres redis
 
 # Rodar migrations
@@ -397,6 +397,12 @@ cd frontend && npm run dev
 
 # Rodar LangGraph server (dev)
 langgraph dev
+
+# Server (Mac Mini — usa postgres/redis compartilhados)
+make server-up       # Build + up (porta 3080)
+make server-down     # Para Life OS
+make server-logs     # Logs
+make server-restart  # Restart completo
 ```
 
 ---
@@ -453,3 +459,20 @@ Antes de implementar qualquer issue:
 6. **Mensagens de commit em inglês** — `feat:`, `fix:`, `test:`, `docs:`, `refactor:`
 7. **Não criar código boilerplate desnecessário** — simplicidade > abstração prematura
 8. **Documentar decisões** — se tomar uma decisão técnica, criar/atualizar ADR
+9. **Branches para bugfixes e features** — criar branch `fix/<nome>` ou `feat/<nome>` antes de implementar. Merge via PR ou fast-forward para main após revisão.
+
+---
+
+## 🔧 asyncpg: Tipos de data/hora
+
+asyncpg **não aceita strings** para parâmetros `TIMESTAMPTZ` ou `DATE`, mesmo com cast SQL (`$1::timestamptz`). Sempre converter antes de passar ao query:
+
+```python
+from src.shared.tools import parse_datetime, parse_date
+
+# Em tools que recebem datetime como str do LLM:
+parse_datetime(started_at)   # str | None → datetime | None
+parse_date(target_date)      # str | None → date | None
+```
+
+Tools afetadas (já corrigidas): `log_workout`, `log_body_measurement`, `log_meal`, `create_goal`, `add_milestone`, `log_transaction`, `create_financial_goal`.

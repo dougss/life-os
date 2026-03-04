@@ -8,7 +8,7 @@ from decimal import Decimal
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
-from src.shared.tools import safe_tool_call
+from src.shared.tools import parse_datetime, safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ async def log_workout(
         DEFAULT_USER_ID,
         title,
         workout_type,
-        started_at,
+        parse_datetime(started_at),
         duration_minutes,
         notes,
     )
@@ -328,7 +328,7 @@ async def log_body_measurement(
         hip_cm,
         arm_cm,
         thigh_cm,
-        measured_at,
+        parse_datetime(measured_at),
         notes,
     )
     parts = [f"Medida registrada (ID: {row['id']})"]
@@ -462,7 +462,7 @@ async def log_meal(
         protein_g,
         carbs_g,
         fat_g,
-        logged_at,
+        parse_datetime(logged_at),
     )
     parts = [f"Refeição registrada ({row['meal_type']}) — ID: {row['id']}"]
     if description:

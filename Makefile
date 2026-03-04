@@ -10,6 +10,7 @@ SHELL        := /bin/bash
 COMPOSE_FILE := docker/docker-compose.yml
 COMPOSE      := docker compose -f $(COMPOSE_FILE) --env-file .env
 COMPOSE_PROD := docker compose -f $(COMPOSE_FILE) -f docker/docker-compose.prod.yml --env-file .env
+COMPOSE_SERVER := docker compose -f docker/docker-compose.server.yml --env-file .env
 
 # Carrega .env para substituição em targets que constroem DATABASE_URI
 -include .env
@@ -163,6 +164,19 @@ prod-logs: ## Logs de todos os serviços de produção
 	$(COMPOSE_PROD) logs -f
 
 prod-restart: prod-down prod-up ## Restart completo de produção
+
+##@ Server (shared infra — Mac Mini)
+
+server-up: ## Sobe Life OS usando postgres/redis compartilhados (porta 3080)
+	$(COMPOSE_SERVER) up -d --build
+
+server-down: ## Para Life OS (não afeta postgres/redis compartilhados)
+	$(COMPOSE_SERVER) down
+
+server-logs: ## Logs do Life OS no servidor
+	$(COMPOSE_SERVER) logs -f
+
+server-restart: server-down server-up ## Restart completo no servidor
 
 ##@ Backup
 

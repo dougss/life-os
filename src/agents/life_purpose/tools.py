@@ -6,7 +6,7 @@ import logging
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
-from src.shared.tools import safe_tool_call
+from src.shared.tools import parse_date, safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ async def create_goal(
         title,
         description,
         goal_type,
-        target_date,
+        parse_date(target_date),
     )
     return f"Meta criada: '{row['title']}' (ID: {row['id']})"
 
@@ -149,7 +149,7 @@ async def add_milestone(
         goal_id,
         title,
         description,
-        target_date,
+        parse_date(target_date),
     )
     return f"Marco criado: '{row['title']}' (ID: {row['id']})"
 
