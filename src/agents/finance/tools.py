@@ -59,7 +59,7 @@ async def get_monthly_summary(month: str | None = None) -> str:
         """
         SELECT COALESCE(SUM(value), 0) AS total, COUNT(*) AS cnt
         FROM transactions
-        WHERE user_id = $1 AND to_char(purchase_date, 'YYYY-MM') = $2
+        WHERE user_id = $1 AND to_char(COALESCE(purchase_date, due_date), 'YYYY-MM') = $2
         """,
         user_id,
         month,
@@ -89,7 +89,7 @@ async def get_monthly_summary(month: str | None = None) -> str:
         SELECT c.name, c.color, SUM(t.value) AS total, COUNT(*) AS cnt
         FROM transactions t
         JOIN categories c ON t.category_id = c.id
-        WHERE t.user_id = $1 AND to_char(t.purchase_date, 'YYYY-MM') = $2
+        WHERE t.user_id = $1 AND to_char(COALESCE(t.purchase_date, t.due_date), 'YYYY-MM') = $2
         GROUP BY c.name, c.color
         ORDER BY total DESC
         LIMIT 5
@@ -109,7 +109,7 @@ async def get_monthly_summary(month: str | None = None) -> str:
         """
         SELECT COALESCE(SUM(value), 0) AS total
         FROM transactions
-        WHERE user_id = $1 AND to_char(purchase_date, 'YYYY-MM') = $2
+        WHERE user_id = $1 AND to_char(COALESCE(purchase_date, due_date), 'YYYY-MM') = $2
         """,
         user_id,
         prev_month,
@@ -179,7 +179,7 @@ async def get_spending_by_category(month: str | None = None, limit: int = 10) ->
         SELECT c.name, c.color, SUM(t.value) AS total, COUNT(*) AS cnt
         FROM transactions t
         JOIN categories c ON t.category_id = c.id
-        WHERE t.user_id = $1 AND to_char(t.purchase_date, 'YYYY-MM') = $2
+        WHERE t.user_id = $1 AND to_char(COALESCE(t.purchase_date, t.due_date), 'YYYY-MM') = $2
         GROUP BY c.name, c.color
         ORDER BY total DESC
         LIMIT $3
@@ -199,7 +199,7 @@ async def get_spending_by_category(month: str | None = None, limit: int = 10) ->
         """
         SELECT COALESCE(SUM(value), 0) AS total, COUNT(*) AS cnt
         FROM transactions
-        WHERE user_id = $1 AND to_char(purchase_date, 'YYYY-MM') = $2 AND category_id IS NULL
+        WHERE user_id = $1 AND to_char(COALESCE(purchase_date, due_date), 'YYYY-MM') = $2 AND category_id IS NULL
         """,
         user_id,
         month,
@@ -278,7 +278,7 @@ async def get_credit_card_summary(month: str | None = None) -> str:
         SELECT cc.name AS card_name, COUNT(*) AS cnt, SUM(t.value) AS total
         FROM transactions t
         JOIN credit_cards cc ON t.credit_card_id = cc.id
-        WHERE t.user_id = $1 AND to_char(t.purchase_date, 'YYYY-MM') = $2
+        WHERE t.user_id = $1 AND to_char(COALESCE(t.purchase_date, t.due_date), 'YYYY-MM') = $2
         GROUP BY cc.name
         ORDER BY total DESC
         """,
@@ -438,10 +438,10 @@ async def get_spending_trend(months: int = 6) -> str:
 
     rows = await pool.fetch(
         """
-        SELECT to_char(purchase_date, 'YYYY-MM') AS month, SUM(value) AS total, COUNT(*) AS cnt
+        SELECT to_char(COALESCE(purchase_date, due_date), 'YYYY-MM') AS month, SUM(value) AS total, COUNT(*) AS cnt
         FROM transactions
-        WHERE user_id = $1 AND purchase_date >= CURRENT_DATE - ($2 || ' months')::interval
-        GROUP BY to_char(purchase_date, 'YYYY-MM')
+        WHERE user_id = $1 AND COALESCE(purchase_date, due_date) >= CURRENT_DATE - ($2 || ' months')::interval
+        GROUP BY to_char(COALESCE(purchase_date, due_date), 'YYYY-MM')
         ORDER BY month
         """,
         user_id,
@@ -712,7 +712,7 @@ async def suggest_budget_adjustment(
             0) / GREATEST($2, 1) AS avg_income,
             COALESCE(
                 (SELECT SUM(value) FROM transactions
-                 WHERE user_id = $1 AND purchase_date >= CURRENT_DATE - ($2 || ' months')::interval),
+                 WHERE user_id = $1 AND COALESCE(purchase_date, due_date) >= CURRENT_DATE - ($2 || ' months')::interval),
             0) / GREATEST($2, 1) AS avg_expense
         """,
         user_id,
@@ -733,7 +733,7 @@ async def suggest_budget_adjustment(
         SELECT c.name, SUM(t.value) / GREATEST($2, 1) AS avg_monthly, COUNT(*) AS cnt
         FROM transactions t
         JOIN categories c ON t.category_id = c.id
-        WHERE t.user_id = $1 AND t.purchase_date >= CURRENT_DATE - ($2 || ' months')::interval
+        WHERE t.user_id = $1 AND COALESCE(t.purchase_date, t.due_date) >= CURRENT_DATE - ($2 || ' months')::interval
         GROUP BY c.name
         HAVING SUM(t.value) > 0
         ORDER BY avg_monthly DESC

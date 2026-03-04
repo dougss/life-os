@@ -33,7 +33,9 @@ async def get_finai_user_id() -> str:
         return _finai_user_id
 
     pool = get_finai_pool()
-    row = await pool.fetchrow("SELECT id::text FROM auth.users LIMIT 1")
+    row = await pool.fetchrow(
+        "SELECT id::text FROM auth.users WHERE email NOT LIKE '%e2e%' AND email NOT LIKE '%test%' ORDER BY created_at ASC LIMIT 1"
+    )
     if not row:
         raise RuntimeError("No user found in finAI auth.users")
 
