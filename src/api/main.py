@@ -17,6 +17,7 @@ from pydantic import BaseModel as _BaseModel
 from src.agents.bootstrap import bootstrap_all_agents
 from src.agents.registry import AgentRegistry
 from src.shared.database import close_pool, get_pool, init_pool
+from src.shared.finai_database import close_finai_pool, init_finai_pool
 from src.shared.dual_write import (
     ensure_conversation,
     save_assistant_message,
@@ -91,6 +92,13 @@ async def lifespan(app: FastAPI):
 
     await init_pool(settings.DATABASE_URI)
 
+    # Initialize finAI database pool (read-only, for Finance Agent)
+    if settings.FINAI_DATABASE_URI:
+        await init_finai_pool(settings.FINAI_DATABASE_URI)
+        logger.info("finAI database pool initialized (read-only)")
+    else:
+        logger.warning("FINAI_DATABASE_URI not set — Finance Agent will not have access to finAI data")
+
     # 1. Build registry (discover configs)
     _registry = _build_registry()
 
@@ -128,6 +136,7 @@ async def lifespan(app: FastAPI):
         yield
 
     _supervisor = None
+    await close_finai_pool()
     await close_pool()
 
 

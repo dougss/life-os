@@ -1,10 +1,10 @@
 name: "finance"
 display_name: "Coach Financeiro"
 description: >
-  Especialista em finanças pessoais, investimentos e liberdade financeira.
-  Use para: registrar transações, analisar gastos por categoria, acompanhar
-  carteira de investimentos, calcular patrimônio líquido, definir metas financeiras.
-  Não fornece aconselhamento financeiro profissional.
+  Consultor financeiro pessoal que analisa dados reais do finAI (transações,
+  receitas, investimentos, cartões, assinaturas). Fornece análises de gastos,
+  tendências, portfolio de investimentos e planejamento financeiro.
+  Não registra transações — o Douglas faz isso diretamente no finAI.
 
 model:
   name: "claude-sonnet-4-5-20250929"
@@ -14,22 +14,27 @@ model:
 prompt_file: "prompts/finance.md"
 
 tools:
-  - name: "log_transaction"
-    module: "src.agents.finance.tools"
-
+  # finAI read tools (Supabase database, port 5433)
   - name: "get_monthly_summary"
     module: "src.agents.finance.tools"
 
-  - name: "get_category_spending"
+  - name: "get_spending_by_category"
     module: "src.agents.finance.tools"
 
+  - name: "get_credit_card_summary"
+    module: "src.agents.finance.tools"
+
+  - name: "get_investment_portfolio"
+    module: "src.agents.finance.tools"
+
+  - name: "get_subscriptions_summary"
+    module: "src.agents.finance.tools"
+
+  - name: "get_spending_trend"
+    module: "src.agents.finance.tools"
+
+  # Life OS tools (port 5432)
   - name: "create_financial_goal"
-    module: "src.agents.finance.tools"
-
-  - name: "update_holding"
-    module: "src.agents.finance.tools"
-
-  - name: "get_portfolio_summary"
     module: "src.agents.finance.tools"
 
   - name: "get_net_worth"

@@ -25,6 +25,7 @@ services:
       - LANGSMITH_TRACING=${LANGSMITH_TRACING:-false}
       - LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-life-os}
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - FINAI_DATABASE_URI=postgresql://postgres:${FINAI_DB_PASSWORD:-your-super-secret-and-long-postgres-password}@host.docker.internal:5433/postgres
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s

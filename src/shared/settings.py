@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     LANGSMITH_API_KEY: str = ""
     LANGSMITH_TRACING: str = ""
     LANGSMITH_PROJECT: str = "life-os"
+    FINAI_DATABASE_URI: str = ""
 
 
 _settings: Settings | None = None

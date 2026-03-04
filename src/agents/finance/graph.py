@@ -9,14 +9,15 @@ from langchain.agents import create_agent
 from src.agents.finance.tools import (
     analyze_investment_allocation,
     create_financial_goal,
-    get_category_spending,
+    get_credit_card_summary,
+    get_investment_portfolio,
     get_monthly_summary,
     get_net_worth,
-    get_portfolio_summary,
-    log_transaction,
+    get_spending_by_category,
+    get_spending_trend,
+    get_subscriptions_summary,
     snapshot_net_worth,
     suggest_budget_adjustment,
-    update_holding,
 )
 from src.shared.models import get_model
 
@@ -35,12 +36,15 @@ def build_finance_agent(model_config: dict, checkpointer: Any = None) -> Any:
     prompt = Path("prompts/finance.md").read_text()
 
     tools = [
-        log_transaction,
+        # finAI read tools
         get_monthly_summary,
-        get_category_spending,
+        get_spending_by_category,
+        get_credit_card_summary,
+        get_investment_portfolio,
+        get_subscriptions_summary,
+        get_spending_trend,
+        # Life OS tools
         create_financial_goal,
-        update_holding,
-        get_portfolio_summary,
         get_net_worth,
         snapshot_net_worth,
         suggest_budget_adjustment,
