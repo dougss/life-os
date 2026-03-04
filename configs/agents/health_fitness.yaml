@@ -42,9 +42,3 @@ tools:
 
   - name: "get_health_dashboard"
     module: "src.agents.health_fitness.tools"
-
-  - name: "remember_fact"
-    module: "src.shared.memory_tools"
-
-  - name: "recall_memories"
-    module: "src.shared.memory_tools"

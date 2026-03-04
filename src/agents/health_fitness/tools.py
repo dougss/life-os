@@ -8,6 +8,7 @@ from decimal import Decimal
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
+from src.shared.tools import safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,7 @@ async def _resolve_exercise(pool, name: str) -> tuple[str, str]:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def log_workout(
     workout_type: str,
     title: str | None = None,
@@ -88,6 +90,7 @@ async def log_workout(
 
 
 @tool
+@safe_tool_call
 async def add_exercise_set(
     workout_id: str,
     exercise_name: str,
@@ -161,6 +164,7 @@ async def add_exercise_set(
 
 
 @tool
+@safe_tool_call
 async def get_workout_history(
     days: int = 30,
     workout_type: str | None = None,
@@ -271,6 +275,7 @@ async def get_workout_history(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def log_body_measurement(
     weight_kg: float | None = None,
     body_fat_pct: float | None = None,
@@ -335,6 +340,7 @@ async def log_body_measurement(
 
 
 @tool
+@safe_tool_call
 async def get_body_progress(days: int = 30) -> str:
     """Return body measurement evolution over time, with deltas calculated for the period.
     Use to answer about weight, body fat and body composition progress.
@@ -414,6 +420,7 @@ async def get_body_progress(days: int = 30) -> str:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def log_meal(
     meal_type: str,
     description: str | None = None,
@@ -468,6 +475,7 @@ async def log_meal(
 
 
 @tool
+@safe_tool_call
 async def get_nutrition_summary(days: int = 7) -> str:
     """Return macro and calorie intake summary for a period. Compares with the active
     diet plan if one exists. Use to answer about diet adherence and caloric balance.
@@ -544,6 +552,7 @@ async def get_nutrition_summary(days: int = 7) -> str:
 
 
 @tool
+@safe_tool_call
 async def create_diet_plan(
     name: str,
     goal: str,
@@ -614,6 +623,7 @@ async def create_diet_plan(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def suggest_workout(
     focus: str | None = None,
     duration_minutes: int = 60,
@@ -718,6 +728,7 @@ async def suggest_workout(
 
 
 @tool
+@safe_tool_call
 async def get_health_dashboard(days: int = 7) -> str:
     """Return a complete health & fitness overview: recent workouts, volume by muscle
     group, body progress and diet adherence. Use for weekly reviews and when the user

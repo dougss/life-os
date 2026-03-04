@@ -6,6 +6,7 @@ import logging
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
+from src.shared.tools import safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ DEFAULT_USER_ID = "00000000-0000-0000-0000-000000000001"
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def create_goal(
     title: str,
     goal_type: str = "medium_term",
@@ -63,6 +65,7 @@ async def create_goal(
 
 
 @tool
+@safe_tool_call
 async def list_goals(status: str = "active") -> str:
     """List goals filtered by status. Valid statuses: active, completed, paused, abandoned.
 
@@ -91,6 +94,7 @@ async def list_goals(status: str = "active") -> str:
 
 
 @tool
+@safe_tool_call
 async def update_goal_progress(goal_id: str, progress_pct: float) -> str:
     """Update the progress percentage of a goal (0–100).
 
@@ -120,6 +124,7 @@ async def update_goal_progress(goal_id: str, progress_pct: float) -> str:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def add_milestone(
     goal_id: str,
     title: str,
@@ -150,6 +155,7 @@ async def add_milestone(
 
 
 @tool
+@safe_tool_call
 async def complete_milestone(milestone_id: str) -> str:
     """Mark a milestone as completed. Only call after the user explicitly confirms completion.
 
@@ -173,6 +179,7 @@ async def complete_milestone(milestone_id: str) -> str:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def create_reflection(
     content: str,
     mood_score: int | None = None,
@@ -212,6 +219,7 @@ async def create_reflection(
 
 
 @tool
+@safe_tool_call
 async def search_reflections(keyword: str, limit: int = 5) -> str:
     """Search past reflections by keyword (text search). Semantic search available in Phase 6.
 
@@ -243,6 +251,7 @@ async def search_reflections(keyword: str, limit: int = 5) -> str:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def get_life_dashboard() -> str:
     """Return a summary dashboard: goal counts by status, pending milestones, and last reflection.
 

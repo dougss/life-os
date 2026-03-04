@@ -138,6 +138,27 @@ def test_lifespan_creates_supervisor_with_checkpointer():
             assert passed_checkpointer is mock_checkpointer
 
 
+def test_chat_sends_only_user_message(client, mock_registry):
+    """ainvoke must receive ONLY the user message — no injected system messages."""
+    mock_graph = MagicMock()
+    mock_graph.ainvoke = AsyncMock(return_value={
+        "messages": [MagicMock(content="Olá!")]
+    })
+
+    with patch("src.api.main._supervisor", mock_graph):
+        resp = client.post(
+            "/api/chat",
+            json={"message": "Quais são minhas metas?", "thread_id": "test-no-sys"},
+        )
+
+    assert resp.status_code == 200
+    call_args = mock_graph.ainvoke.call_args
+    input_messages = call_args.args[0]["messages"]
+    assert len(input_messages) == 1
+    assert input_messages[0]["role"] == "user"
+    assert input_messages[0]["content"] == "Quais são minhas metas?"
+
+
 def test_chat_endpoint_is_async():
     """The chat endpoint must call ainvoke (async), not block the event loop."""
     mock_graph = MagicMock()

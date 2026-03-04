@@ -9,6 +9,7 @@ from decimal import Decimal
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
+from src.shared.tools import safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,7 @@ async def _resolve_category(pool, name: str) -> tuple[str, str] | None:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def log_transaction(
     amount: float,
     transaction_type: str,
@@ -151,6 +153,7 @@ async def log_transaction(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def get_monthly_summary(month: str | None = None) -> str:
     """Return the financial summary for a month: income, expenses, investments and
     net savings. Compares with the previous month to identify trends.
@@ -264,6 +267,7 @@ async def get_monthly_summary(month: str | None = None) -> str:
 
 
 @tool
+@safe_tool_call
 async def get_category_spending(
     category_name: str | None = None,
     months: int = 1,
@@ -377,6 +381,7 @@ async def get_category_spending(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def create_financial_goal(
     title: str,
     target_amount: float,
@@ -449,6 +454,7 @@ async def create_financial_goal(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def update_holding(
     name: str,
     asset_type: str,
@@ -557,6 +563,7 @@ async def update_holding(
 
 
 @tool
+@safe_tool_call
 async def get_portfolio_summary() -> str:
     """Return the investment portfolio summary: total value, allocation by asset class,
     returns and concentration alerts. Use when the user asks for portfolio analysis.
@@ -641,6 +648,7 @@ async def get_portfolio_summary() -> str:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def get_net_worth(compare_months: int = 3) -> str:
     """Calculate the user's current net worth: total assets (account balances +
     investment market value) minus liabilities. Compares with previous snapshots.
@@ -716,6 +724,7 @@ async def get_net_worth(compare_months: int = 3) -> str:
 
 
 @tool
+@safe_tool_call
 async def snapshot_net_worth(
     total_assets: float,
     total_liabilities: float,
@@ -763,6 +772,7 @@ async def snapshot_net_worth(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def suggest_budget_adjustment(
     target_savings: float | None = None,
     months_analyzed: int = 3,
@@ -863,6 +873,7 @@ async def suggest_budget_adjustment(
 
 
 @tool
+@safe_tool_call
 async def analyze_investment_allocation(
     target_profile: str | None = None,
     target_allocation: dict | None = None,

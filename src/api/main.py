@@ -25,7 +25,6 @@ from src.shared.dual_write import (
     update_conversation_title,
 )
 from src.shared.memory import get_async_checkpointer, get_async_store, get_checkpointer
-from src.shared.memory_tools import recall_memories
 from src.shared.settings import get_settings
 from src.supervisor.graph import build_supervisor
 
@@ -57,17 +56,6 @@ _supervisor: Any = None
 
 CONFIGS_DIR = Path("configs/agents")
 SUPERVISOR_CONFIG = Path("configs/supervisor.yaml")
-
-
-async def _get_memory_context() -> str:
-    """Retrieve stored memories to inject as context."""
-    try:
-        result = await recall_memories.ainvoke({"category": "general", "limit": 20})
-        if result and result != "Nenhuma memória encontrada.":
-            return result
-    except Exception:
-        logger.warning("Failed to retrieve memories for context injection", exc_info=True)
-    return ""
 
 
 def _build_registry() -> AgentRegistry:
@@ -211,15 +199,7 @@ def create_app() -> FastAPI:
             logger.warning("Dual-write (user) failed for thread %s", request.thread_id, exc_info=True)
             conv_id = None
 
-        # Inject stored memories as system context
-        messages: list[dict[str, str]] = []
-        memory_ctx = await _get_memory_context()
-        if memory_ctx:
-            messages.append({
-                "role": "system",
-                "content": f"Memórias do usuário (recuperadas automaticamente):\n{memory_ctx}",
-            })
-        messages.append({"role": "user", "content": request.message})
+        messages: list[dict[str, str]] = [{"role": "user", "content": request.message}]
 
         result = await supervisor.ainvoke(
             {"messages": messages},
@@ -374,15 +354,7 @@ def create_app() -> FastAPI:
         """Yield SSE events for a new user message."""
         supervisor = _get_supervisor()
 
-        # Inject stored memories as system context
-        input_messages: list[dict[str, str]] = []
-        memory_ctx = await _get_memory_context()
-        if memory_ctx:
-            input_messages.append({
-                "role": "system",
-                "content": f"Memórias do usuário (recuperadas automaticamente):\n{memory_ctx}",
-            })
-        input_messages.append({"role": "user", "content": message})
+        input_messages: list[dict[str, str]] = [{"role": "user", "content": message}]
 
         async for sse in _process_stream_events(
             supervisor, {"messages": input_messages}, thread_id, conversation_id,

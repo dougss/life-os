@@ -19,6 +19,7 @@ class TestRememberFact:
         from src.shared.memory_tools import remember_fact
 
         mock_pool.execute = AsyncMock()
+        mock_pool.fetchval = AsyncMock(return_value=None)
 
         result = await remember_fact.ainvoke({"fact": "Douglas tem 30 anos"})
 
@@ -31,6 +32,7 @@ class TestRememberFact:
         from src.shared.memory_tools import remember_fact
 
         mock_pool.execute = AsyncMock()
+        mock_pool.fetchval = AsyncMock(return_value=None)
 
         await remember_fact.ainvoke({"fact": "Mora em São Paulo"})
 
@@ -41,6 +43,7 @@ class TestRememberFact:
         from src.shared.memory_tools import remember_fact
 
         mock_pool.execute = AsyncMock()
+        mock_pool.fetchval = AsyncMock(return_value=None)
 
         result = await remember_fact.ainvoke({"fact": "Prefere treinar cedo", "category": "preference"})
 
@@ -60,10 +63,33 @@ class TestRememberFact:
         from src.shared.memory_tools import VALID_CATEGORIES, remember_fact
 
         mock_pool.execute = AsyncMock()
+        mock_pool.fetchval = AsyncMock(return_value=None)
 
         for cat in VALID_CATEGORIES:
             result = await remember_fact.ainvoke({"fact": f"test {cat}", "category": cat})
             assert "Memorizado" in result
+
+    async def test_dedup_returns_already_registered(self, mock_pool):
+        from src.shared.memory_tools import remember_fact
+
+        mock_pool.fetchval = AsyncMock(return_value=uuid.uuid4())
+        mock_pool.execute = AsyncMock()
+
+        result = await remember_fact.ainvoke({"fact": "Douglas tem 30 anos"})
+
+        assert "já registrada" in result
+        mock_pool.execute.assert_not_called()
+
+    async def test_inserts_when_no_duplicate(self, mock_pool):
+        from src.shared.memory_tools import remember_fact
+
+        mock_pool.fetchval = AsyncMock(return_value=None)
+        mock_pool.execute = AsyncMock()
+
+        result = await remember_fact.ainvoke({"fact": "Novo fato"})
+
+        assert "Memorizado" in result
+        mock_pool.execute.assert_called_once()
 
 
 class TestRecallMemories:

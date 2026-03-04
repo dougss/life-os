@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-REPO="${1:-$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo '')}"
+REPO="${1:-$(git remote get-url origin 2>/dev/null | sed 's/.*github.com[:\/]//;s/.git$//' || gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo '')}"
 
 if [[ -z "$REPO" ]]; then
   echo "❌ Could not detect repo. Pass owner/repo as argument or run inside a git repo."
@@ -20,11 +20,7 @@ echo "🏷️  Setting up labels for $REPO..."
 # Helper: create or update label
 ensure_label() {
   local name="$1" color="$2" description="$3"
-  if gh label list --repo "$REPO" --json name -q ".[].name" | grep -qx "$name"; then
-    gh label edit "$name" --repo "$REPO" --color "$color" --description "$description" 2>/dev/null || true
-  else
-    gh label create "$name" --repo "$REPO" --color "$color" --description "$description"
-  fi
+  gh label create "$name" --repo "$REPO" --color "$color" --description "$description" --force 2>/dev/null || true
 }
 
 # === Type ===

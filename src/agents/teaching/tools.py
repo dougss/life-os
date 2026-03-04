@@ -8,6 +8,7 @@ from decimal import Decimal
 from langchain_core.tools import tool
 
 from src.shared.database import get_pool
+from src.shared.tools import safe_tool_call
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,7 @@ def _calculate_streak(dates: list[date]) -> int:
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def start_study_session(
     subject_id: str,
     session_type: str,
@@ -124,6 +126,7 @@ async def start_study_session(
 
 
 @tool
+@safe_tool_call
 async def end_study_session(
     session_id: str,
     notes: str | None = None,
@@ -174,6 +177,7 @@ async def end_study_session(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def get_vocabulary_for_review(
     subject_id: str | None = None,
     limit: int = 20,
@@ -232,6 +236,7 @@ async def get_vocabulary_for_review(
 
 
 @tool
+@safe_tool_call
 async def submit_review_response(
     session_id: str,
     vocabulary_id: str,
@@ -330,6 +335,7 @@ async def submit_review_response(
 
 
 @tool
+@safe_tool_call
 async def add_vocabulary(
     subject_id: str,
     word: str,
@@ -394,6 +400,7 @@ async def add_vocabulary(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def teach_topic(
     topic_id: str,
     session_id: str,
@@ -450,6 +457,7 @@ async def teach_topic(
 
 
 @tool
+@safe_tool_call
 async def create_practice_exercise(
     session_id: str,
     topic_id: str,
@@ -507,6 +515,7 @@ async def create_practice_exercise(
 # =============================================================================
 
 @tool
+@safe_tool_call
 async def get_learning_progress(
     subject_id: str,
     days: int = 30,
@@ -613,6 +622,7 @@ async def get_learning_progress(
 
 
 @tool
+@safe_tool_call
 async def get_subject_dashboard(subject_id: str) -> str:
     """Return a complete subject overview: current level, due cards, study streak,
     in-progress topics and suggested next steps. Use for session planning or when

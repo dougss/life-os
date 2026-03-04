@@ -36,9 +36,3 @@ tools:
 
   - name: "get_life_dashboard"
     module: "src.agents.life_purpose.tools"
-
-  - name: "remember_fact"
-    module: "src.shared.memory_tools"
-
-  - name: "recall_memories"
-    module: "src.shared.memory_tools"

@@ -1,0 +1,114 @@
+---
+description: Create GitHub Issues for Life OS. Triggers on: "crie task", "create task", "nova task", "nova issue", "abra uma issue", "registre feature", "registre bug", "registre ideia"
+globs:
+alwaysApply: false
+---
+
+# Task Creator — Life OS
+
+You have access to the GitHub MCP server. Use it to create issues on the `dougss/life-os` repository.
+
+## When triggered
+
+1. **Classify** the request: Feature, Bug, or Idea
+2. **Research** the codebase — read relevant files to understand current implementation before writing the issue
+3. **Ask** clarifying questions if the scope is ambiguous (ask all at once, not one by one)
+4. **Create** the issue via GitHub MCP with the structure below
+
+## Issue Structure
+
+### For Features
+```
+Title: [Feature] Verb + object
+Labels: feature, P{0-4}-{priority}, {XS|S|M|L|XL}, {area-label}
+
+Body:
+## Contexto
+Why is this needed? What problem does it solve?
+
+## Requisitos
+1. Specific, testable requirements
+2. ...
+
+## Critérios de Aceite
+- [ ] Given X, when Y, then Z
+- [ ] ...
+
+## Arquivos Afetados
+- `path/to/file.py` — What changes
+- `path/to/other.ts` — What changes
+
+## Testes Esperados
+- `tests/unit/test_x.py::test_name`
+- ...
+
+## Dependências
+- Depends on #N or "None"
+
+## Notas para o Executor
+- Patterns to follow (reference existing code)
+- Anti-patterns to avoid
+- Code snippets if helpful
+```
+
+### For Bugs
+```
+Title: [Bug] Description of symptom
+Labels: bug, P{0-4}-{priority}, {area-label}
+
+Body:
+## Descrição
+What happens vs what should happen
+
+## Reprodução
+Steps to reproduce
+
+## Evidências
+Logs, errors, screenshots
+
+## Arquivos Afetados
+- `path/to/file` — Probable location
+
+## Fix Sugerido
+If obvious, suggest the fix approach
+```
+
+### For Ideas
+```
+Title: [Idea] Brief description
+Labels: idea, P4-idea, {area-label}
+
+Body:
+## Ideia
+What and why
+
+## Agente Relacionado
+Which agent/area
+
+## Referência
+Links, inspiration
+```
+
+## Priority Guide
+- **P0-critical**: System unusable
+- **P1-high**: Next sprint
+- **P2-medium**: Active backlog
+- **P3-low**: Nice to have
+- **P4-idea**: Future idea
+
+## Complexity Guide
+- **XS**: < 1h (config, text, tweak)
+- **S**: 1-3h (new tool, simple endpoint)
+- **M**: 3-8h (feature with migration + tests)
+- **L**: 1-2 days (cross-agent feature)
+- **XL**: 3+ days (new architecture)
+
+## Area Labels
+supervisor, life-purpose, health-fitness, finance, teaching, frontend, infra
+
+## Rules
+- NEVER create an issue with vague requirements — ask first
+- ALWAYS read relevant source files before writing "Arquivos Afetados" — verify paths exist
+- ALWAYS reference the issue template fields from `.github/ISSUE_TEMPLATE/`
+- Keep the issue concise but complete — an executor should implement without asking questions
+- After creating, output the issue URL
