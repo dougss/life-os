@@ -260,7 +260,7 @@ class TestGetSpendingTrend:
         assert "Tendência" in result
         assert "2025-09" in result
         assert "2026-02" in result
-        assert "Média" in result.lower() or "média" in result
+        assert "média" in result.lower()
 
     async def test_rejects_invalid_months(self, patch_pools):
         from src.agents.finance.tools import get_spending_trend

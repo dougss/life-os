@@ -34,3 +34,6 @@ htmlcov/
 
 # Backups
 backups/
+
+# Keys
+*.pem

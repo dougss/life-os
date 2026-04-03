@@ -23,15 +23,16 @@ def test_build_finance_agent_creates_graph():
         result = build_finance_agent({"name": "claude-sonnet-4-5", "provider": "anthropic"})
 
     assert result is mock_graph
-    assert len(captured["tools"]) == 10
+    assert len(captured["tools"]) == 11
     tool_names = {t.name for t in captured["tools"]}
     assert tool_names == {
-        "log_transaction",
         "get_monthly_summary",
-        "get_category_spending",
+        "get_spending_by_category",
+        "get_credit_card_summary",
+        "get_investment_portfolio",
+        "get_subscriptions_summary",
+        "get_spending_trend",
         "create_financial_goal",
-        "update_holding",
-        "get_portfolio_summary",
         "get_net_worth",
         "snapshot_net_worth",
         "suggest_budget_adjustment",
