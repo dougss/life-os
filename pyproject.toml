@@ -14,7 +14,7 @@ dependencies = [
     # LangChain 1.x — inclui LangGraph 1.x como dependência
     "langchain>=1.0",
     "langchain-anthropic>=0.3",
-    "langchain-openai>=0.3",
+    "langchain-openai>=1.1.14",
     "langgraph-checkpoint-postgres>=2.0",
 
     # Database — PostgreSQL (sync + async)
