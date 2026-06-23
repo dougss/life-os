@@ -30,7 +30,7 @@ dependencies = [
 
     # Config e validação
     "pydantic>=2.10",
-    "pydantic-settings>=2.7",
+    "pydantic-settings>=2.14.2",
     "python-dotenv>=1.0",
     "pyyaml>=6.0",
 ]
